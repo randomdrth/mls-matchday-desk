@@ -241,7 +241,8 @@ A claim with an empty `fact_ids` list is allowed by the schema but is labeled UN
 - Local via Ollama. Two models from the same family: `MODEL_SMALL` (~4B) and `MODEL_LARGE` (~9B). Exact tags set in `.env` after checking `ollama list`. Do not hardcode tags.
 - Embeddings: a local embedding model via Ollama, tag set in `.env`.
 - Provider abstraction in `agent/llm.py`: `ollama`, `anthropic`, `openai`, selected by config.
-- Eval settings: temperature 0, fixed seed where supported, `num_ctx` set explicitly (start at 8192).
+- Eval settings: temperature 0, fixed seed where supported, `num_ctx` set explicitly (start at 8192; Ollama's default observed on this machine is 4096), thinking disabled (`MODEL_THINK=false`). Thinking is held constant across all experiment conditions.
+- Chosen models (verified Dec 13, 2026, Ollama 0.40.22, MLX runner): `MODEL_SMALL=qwen3.5:4b`, `MODEL_LARGE=qwen3.5:9b`, `EMBED_MODEL=nomic-embed-text`.
 - Structured output uses JSON schema mode. On a parse failure, retry once with the validation error. Count parse failures as a metric.
 
 ---

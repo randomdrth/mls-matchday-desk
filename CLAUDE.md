@@ -51,6 +51,7 @@ Keep this list current when commands change.
 - Ollama runs on the host Mac, not in Docker. From containers use `http://host.docker.internal:11434`.
 - Model tags come from `.env` (`MODEL_SMALL`, `MODEL_LARGE`, `EMBED_MODEL`). Confirm with `ollama list`. If a tag is missing, tell the user; do not substitute another model silently.
 - Always set `num_ctx` explicitly (start at 8192). Never rely on Ollama's default context, which can silently cut off tool results.
+- Qwen 3.5 thinks before answering by default, which adds hundreds of hidden tokens per call. Disable thinking (`think=False` / `reasoning=False`) for all agent and eval calls, controlled by `MODEL_THINK` in `.env` (default false). Log the setting in every run record.
 - Eval runs: temperature 0 and a fixed seed.
 - Structured output via JSON schema. On a validation failure, retry once with the error message, then record a parse failure. Never loosen the schema to make a model pass.
 - The machine is a 24 GB MacBook Air. Do not load two models at once. Before long runs, time 2 to 3 runs and report the projected total.
