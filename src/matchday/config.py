@@ -1,0 +1,29 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # LLM
+    model_small: str = "qwen3.5:4b"
+    model_large: str = "qwen3.5:9b"
+    embed_model: str = "nomic-embed-text"
+    model_think: bool = False
+    num_ctx: int = 8192
+
+    # Database
+    database_url: str = "postgresql://matchday:matchday@localhost:5433/matchday"
+
+    # Ollama
+    ollama_base_url: str = "http://localhost:11434"
+
+    # Tracing
+    tracing: str = "false"
+
+    # Stretch: hosted model budget guard
+    budget_usd: float | None = None
+    anthropic_api_key: str | None = None
+    openai_api_key: str | None = None
+
+
+settings = Settings()

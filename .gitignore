@@ -228,3 +228,6 @@ runs/
 corpus/
 *.parquet
 *.sqlite
+*.gguf
+*.bin
+*.safetensors
