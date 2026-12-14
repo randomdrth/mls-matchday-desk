@@ -26,7 +26,7 @@ def facts(fixture_id: str) -> None:
     away_name = str(away_row["team_name"][0]) if not away_row.is_empty() else fixture.away_team_id
     kickoff_ny = fixture.kickoff.astimezone(_NY)
     date_str = kickoff_ny.strftime("%-m/%-d/%Y %-I:%M %p ET")
-    typer.echo(f"{home_name} vs {away_name} — {date_str}")
+    typer.echo(f"{home_name} vs {away_name} | {date_str}")
     typer.echo("-" * 60)
 
     fact_list = build_facts(store, fixture)

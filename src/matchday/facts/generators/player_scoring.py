@@ -49,8 +49,11 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
 
             pname = player_name(store, pid)
 
-            # Last 5 appearances (sorted ascending, tail gives most recent 5)
-            p_rows = pxg.filter(pl.col("player_id") == pid).sort("date_time_utc")
+            # Last 5 appearances (minutes_played > 0 if column exists; sorted ascending)
+            p_rows = pxg.filter(pl.col("player_id") == pid)
+            if "minutes_played" in p_rows.columns:
+                p_rows = p_rows.filter(pl.col("minutes_played") > 0)
+            p_rows = p_rows.sort("date_time_utc")
             appearances = len(p_rows)
             last5 = p_rows.tail(5)
             last5_goals = int(last5["goals"].sum())
@@ -61,9 +64,9 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
                 f"({last5_goals} in his last {last5_apps} appearances)."
             )
 
-            # salience: goals per game normalized to 0.5 g/game = 1.0
+            # salience: goals per game normalized to 0.8 g/game = 1.0
             goals_per_game = season_goals / appearances if appearances > 0 else 0.0
-            salience = min(goals_per_game / 0.5, 1.0)
+            salience = min(goals_per_game / 0.8, 1.0)
 
             values: dict = {
                 "season_goals": season_goals,

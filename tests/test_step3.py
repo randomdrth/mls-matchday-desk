@@ -736,6 +736,58 @@ def test_player_scoring_last5_apps():
         assert p1_facts[0].values["last5_apps"] <= 5
 
 
+def test_player_scoring_salience_benchmark():
+    """Salience = min((goals/appearances) / 0.8, 1)."""
+    # 4 goals in 5 appearances: 4/5 = 0.8 g/game -> salience = 1.0
+    rows1 = [("p1", f"g{i}", "tA", T[i], 1, "2026") for i in range(4)]
+    rows1 += [("p1", "g4", "tA", T[4], 0, "2026")]
+    pxg = _player_xg(*rows1)
+    store = _make_store(_games(), player_xg=pxg)
+    fx = _fixture(kickoff=T[6])
+    facts = player_scoring.generate(store, fx)
+    p1_facts = [f for f in facts if f.subjects[0].id == "p1"]
+    assert len(p1_facts) == 1
+    assert p1_facts[0].salience == pytest.approx(1.0, abs=0.01)
+
+    # 3 goals in 5 appearances: 3/5 = 0.6 g/game -> salience = 0.6/0.8 = 0.75
+    rows2 = [("p1", f"g{i}", "tA", T[i], 1, "2026") for i in range(3)]
+    rows2 += [("p1", "g3", "tA", T[3], 0, "2026"), ("p1", "g4", "tA", T[4], 0, "2026")]
+    pxg2 = _player_xg(*rows2)
+    store2 = _make_store(_games(), player_xg=pxg2)
+    facts2 = player_scoring.generate(store2, fx)
+    p1_facts2 = [f for f in facts2 if f.subjects[0].id == "p1"]
+    assert len(p1_facts2) == 1
+    assert p1_facts2[0].salience == pytest.approx(0.75, abs=0.01)
+
+
+def test_player_scoring_zero_minutes_not_counted():
+    """Rows with minutes_played == 0 do not count as appearances."""
+    # p1 has 5 rows but one has 0 minutes -> 4 real appearances, 4 goals
+    rows = [("p1", f"g{i}", "tA", T[i], 1, "2026") for i in range(4)]
+    pxg_df = _player_xg(*rows)
+    # Add a 0-minute row (no goals)
+    zero_row = pl.DataFrame(
+        {
+            "player_id": ["p1"],
+            "game_id": ["g_bench"],
+            "team_id": ["tA"],
+            "date_time_utc": [T[5]],
+            "goals": [0],
+            "xgoals": [0.0],
+            "minutes_played": [0],
+            "season_name": ["2026"],
+        }
+    )
+    pxg_full = pl.concat([pxg_df, zero_row])
+    store = DataStore.from_frames(_games(), _teams(), _players(), _team_xg(), pxg_full)
+    fx = _fixture(kickoff=T[6])
+    facts = player_scoring.generate(store, fx)
+    p1_facts = [f for f in facts if f.subjects[0].id == "p1"]
+    assert len(p1_facts) == 1
+    # appearances should be 4 (the 0-min row excluded), not 5
+    assert p1_facts[0].values["last5_apps"] == 4
+
+
 # ---------------------------------------------------------------------------
 # Engine integration
 # ---------------------------------------------------------------------------
