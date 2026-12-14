@@ -1,0 +1,190 @@
+{
+  "eval": [
+    {
+      "game_id": "7VqGXPjeQv",
+      "home_team_id": "0KPqjA456v",
+      "away_team_id": "gpMOLwl5zy",
+      "kickoff": "2026-04-23T02:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "Vj589Jy3q8",
+      "home_team_id": "zeQZkL1MKw",
+      "away_team_id": "jYQJ8EW5GR",
+      "kickoff": "2026-05-02T23:15:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "eVq36lpV5W",
+      "home_team_id": "jYQJ8EW5GR",
+      "away_team_id": "9z5k7Yg5A3",
+      "kickoff": "2026-05-13T23:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "2lqROePJQr",
+      "home_team_id": "EKXMeX3Q64",
+      "away_team_id": "wvq9B9wQWn",
+      "kickoff": "2026-05-16T23:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "OlMlWznDQL",
+      "home_team_id": "zeQZkL1MKw",
+      "away_team_id": "WBLMvYAQxe",
+      "kickoff": "2026-05-17T22:00:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "315V9zPnM9",
+      "home_team_id": "eVq3ya6MWO",
+      "away_team_id": "a2lqR4JMr0",
+      "kickoff": "2026-07-23T02:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "Vj589JWLq8",
+      "home_team_id": "9z5k7Yg5A3",
+      "away_team_id": "jYQJ19EqGR",
+      "kickoff": "2026-07-25T23:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "0x5gxzWPq7",
+      "home_team_id": "APk5LGOMOW",
+      "away_team_id": "EKXMeX3Q64",
+      "kickoff": "2026-08-15T23:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "Oa5wP6dDq1",
+      "home_team_id": "eVq3ya6MWO",
+      "away_team_id": "zeQZBOzQKw",
+      "kickoff": "2026-08-16T02:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "eVq36lyX5W",
+      "home_team_id": "0KPqjA456v",
+      "away_team_id": "wvq9B9wQWn",
+      "kickoff": "2026-08-16T02:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "7VqGXP3zQv",
+      "home_team_id": "NWMWlBK5lz",
+      "away_team_id": "Vj58weDM8n",
+      "kickoff": "2026-08-19T23:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "315V9z7YM9",
+      "home_team_id": "Z2vQ1xlqrA",
+      "away_team_id": "wvq9B9wQWn",
+      "kickoff": "2026-08-20T00:00:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "N6MmgzGWqE",
+      "home_team_id": "kRQabn8MKZ",
+      "away_team_id": "Vj58weDM8n",
+      "kickoff": "2026-08-29T23:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "Vj589JaDq8",
+      "home_team_id": "APk5LGOMOW",
+      "away_team_id": "NPqxKXZ59d",
+      "kickoff": "2026-09-09T23:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "0x5gxzkXq7",
+      "home_team_id": "pzeQZ6xQKw",
+      "away_team_id": "jYQJ19EqGR",
+      "kickoff": "2026-09-20T02:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "zeQZLz6Z5K",
+      "home_team_id": "Z2vQ1xlqrA",
+      "away_team_id": "WBLMvYAQxe",
+      "kickoff": "2026-10-11T00:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "Xj5YPzYaMb",
+      "home_team_id": "EKXMeX3Q64",
+      "away_team_id": "a2lqRX2Mr0",
+      "kickoff": "2026-10-14T23:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "NPqxLOPxq9",
+      "home_team_id": "KAqBN0Vqbg",
+      "away_team_id": "X0Oq66zq6D",
+      "kickoff": "2026-10-24T23:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "N6MmgzLPqE",
+      "home_team_id": "NPqxKXZ59d",
+      "away_team_id": "APk5LGOMOW",
+      "kickoff": "2026-10-28T23:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "7VqGXPWdQv",
+      "home_team_id": "kRQand1MKZ",
+      "away_team_id": "Z2vQ1xlqrA",
+      "kickoff": "2026-10-29T00:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    }
+  ],
+  "demo": [
+    {
+      "game_id": "XVqKnng050",
+      "home_team_id": "lgpMOvnQzy",
+      "away_team_id": "wvq9B9wQWn",
+      "kickoff": "2026-12-13T02:00:00+00:00",
+      "season_name": "2026",
+      "knockout_game": true
+    },
+    {
+      "game_id": "7VqGXPjeQv",
+      "home_team_id": "0KPqjA456v",
+      "away_team_id": "gpMOLwl5zy",
+      "kickoff": "2026-04-23T02:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    },
+    {
+      "game_id": "7VqGXPWdQv",
+      "home_team_id": "kRQand1MKZ",
+      "away_team_id": "Z2vQ1xlqrA",
+      "kickoff": "2026-10-29T00:30:00+00:00",
+      "season_name": "2026",
+      "knockout_game": false
+    }
+  ]
+}

@@ -223,8 +223,8 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Project-specific
-data/
-runs/
+/data/
+/runs/
 corpus/
 *.parquet
 *.sqlite
