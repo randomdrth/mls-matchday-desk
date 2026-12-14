@@ -512,6 +512,32 @@ def test_get_fact_unknown():
     assert result.code == "FACT_NOT_FOUND"
 
 
+def test_fact_ids_do_not_contain_facttype_prefix():
+    """fact_ids must read SEASON_RANK:..., not FactType.SEASON_RANK:..."""
+    future_row = pl.DataFrame(
+        {
+            "game_id": ["fx_future"],
+            "date_time_utc": [T[6]],
+            "home_team_id": ["tA"],
+            "away_team_id": ["tB"],
+            "home_score": [0],
+            "away_score": [0],
+            "season_name": ["2026"],
+            "knockout_game": [False],
+            "status": ["Scheduled"],
+        }
+    )
+    games = _games(*[("g" + str(i), T[i], "tA", "tB", 2, 0, "2026", False) for i in range(5)])
+    games = pl.concat([games, future_row])
+    store = DataStore.from_frames(games, _teams(), _players(), _empty_team_xg(), _empty_player_xg())
+    retriever = SalienceRetriever(store)
+
+    result = tool_search_storylines(retriever, "fx_future", "all", k=20)
+    assert not isinstance(result, ToolError)
+    for f in result.facts:
+        assert "FactType." not in f.fact_id, f"fact_id contains FactType prefix: {f.fact_id!r}"
+
+
 # ---------------------------------------------------------------------------
 # Leakage test against real data (skipped if data/ absent)
 # ---------------------------------------------------------------------------

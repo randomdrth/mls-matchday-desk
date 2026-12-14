@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel
 
 
-class FactType(str, Enum):
+class FactType(StrEnum):
     TEAM_FORM = "TEAM_FORM"
     STREAK = "STREAK"
     HOME_AWAY_RECORD = "HOME_AWAY_RECORD"
