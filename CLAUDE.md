@@ -9,6 +9,7 @@ MLS Matchday Desk drafts pregame match notes for MLS communications staff. A det
 - Follow the build plan in SPEC.md section 14, one step at a time, in order.
 - At each step marked CHECKPOINT: stop, summarize what was built, show key outputs (test results, sample output, numbers), list open questions, and wait for the user.
 - Finish each step with passing tests and exactly one commit. Conventional commit messages (`feat:`, `fix:`, `test:`, `docs:`, `chore:`), subject under 72 characters, body explaining why when useful.
+- After each step's commit, run git push. Never amend or rebase a commit that has been pushed; make a new fix commit instead. Never force-push. If a push is rejected, stop and report git log --oneline main..origin/main and git log --oneline origin/main..main.
 - If something in SPEC.md looks wrong or impossible, say so and propose a change. Do not silently deviate.
 - Prefer the smallest working version, then improve. Do not build stretch items until the user asks.
 
