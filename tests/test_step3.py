@@ -350,6 +350,46 @@ def test_streak_minimum_3():
     assert len(facts) == 0
 
 
+def test_streak_deduplication_winning_drops_unbeaten_and_scoring():
+    """Winning streak of N also implies unbeaten(N) and scoring(N): only winning emitted."""
+    # 4 wins in a row, all with goals scored (triggers winning, unbeaten, scoring all length 4)
+    games = _games(
+        ("g1", T[0], "tA", "tB", 2, 0, "2026", False),
+        ("g2", T[1], "tA", "tB", 1, 0, "2026", False),
+        ("g3", T[2], "tA", "tB", 3, 0, "2026", False),
+        ("g4", T[3], "tA", "tB", 2, 0, "2026", False),
+    )
+    store = _make_store(games)
+    fx = _fixture(kickoff=T[6])
+    facts = streak.generate(store, fx)
+    tA_facts = [f for f in facts if f.subjects[0].id == "tA"]
+    subtypes = {f.values["subtype"] for f in tA_facts}
+    # winning should be present
+    assert "winning" in subtypes
+    # unbeaten and scoring should NOT be present (redundant with winning)
+    assert "unbeaten" not in subtypes
+    assert "scoring" not in subtypes
+
+
+def test_streak_dedup_clean_sheet_drops_unbeaten():
+    """Clean sheet streak of N also implies unbeaten(N): only clean_sheet emitted."""
+    # 3 clean sheets with no losses (draws), so clean_sheet=3, unbeaten=3
+    games = _games(
+        ("g1", T[0], "tA", "tB", 1, 0, "2026", False),  # win, clean sheet
+        ("g2", T[1], "tA", "tB", 0, 0, "2026", False),  # draw, clean sheet
+        ("g3", T[2], "tA", "tB", 1, 0, "2026", False),  # win, clean sheet
+    )
+    store = _make_store(games)
+    fx = _fixture(kickoff=T[6])
+    facts = streak.generate(store, fx)
+    tA_facts = [f for f in facts if f.subjects[0].id == "tA"]
+    subtypes = {f.values["subtype"] for f in tA_facts}
+    # clean_sheet should be present
+    assert "clean_sheet" in subtypes
+    # unbeaten should NOT be present (implied by clean_sheet at same length)
+    assert "unbeaten" not in subtypes
+
+
 # ---------------------------------------------------------------------------
 # HOME_AWAY_RECORD
 # ---------------------------------------------------------------------------
@@ -460,7 +500,52 @@ def test_h2h_equal_wins_text():
     fx = _fixture(kickoff=T[6])
     facts = head_to_head.generate(store, fx)
     assert len(facts) == 1
-    assert "level" in facts[0].text.lower()
+    f = facts[0]
+    # Equal wins: same count on both sides
+    assert f.values["team_a_wins"] == f.values["team_b_wins"]
+    assert "has won" in f.text
+
+
+def test_h2h_first_year_shown():
+    """When teams first met after 2013, text says 'since their first meeting in YYYY'."""
+    games = _games(
+        ("g1", T[0], "tA", "tB", 2, 0, "2026", False),  # T[0] = Jan 2026
+    )
+    store = _make_store(games)
+    fx = _fixture(kickoff=T[6])
+    facts = head_to_head.generate(store, fx)
+    assert len(facts) == 1
+    # First meeting in 2026 (data only has 2026 games here)
+    assert facts[0].values["since_year"] == 2026
+    assert "first meeting" in facts[0].text
+
+
+def test_h2h_playoff_note_shown():
+    """Playoff meetings are noted in the text."""
+    games = _games(
+        ("g1", T[0], "tA", "tB", 2, 0, "2026", False),
+        ("g2", T[1], "tA", "tB", 1, 0, "2026", True),  # playoff
+        ("g3", T[2], "tA", "tB", 1, 1, "2026", False),
+    )
+    store = _make_store(games)
+    fx = _fixture(kickoff=T[6])
+    facts = head_to_head.generate(store, fx)
+    assert len(facts) == 1
+    assert facts[0].values["ko_count"] == 1
+    assert "playoff" in facts[0].text.lower()
+
+
+def test_h2h_no_playoff_note():
+    """Regular-season-only series states 'regular season only'."""
+    games = _games(
+        ("g1", T[0], "tA", "tB", 2, 0, "2026", False),
+        ("g2", T[1], "tA", "tB", 1, 1, "2026", False),
+    )
+    store = _make_store(games)
+    fx = _fixture(kickoff=T[6])
+    facts = head_to_head.generate(store, fx)
+    assert len(facts) == 1
+    assert "regular season only" in facts[0].text
 
 
 # ---------------------------------------------------------------------------
@@ -522,7 +607,11 @@ def test_xg_delta_overperformer():
         ("g1", "tA", T[0], 3, 1.0, "2026"),
         ("g2", "tA", T[1], 2, 1.5, "2026"),
     )
-    store = _make_store(_games(), team_xg=team_xg)
+    player_xg = _player_xg(
+        ("p1", "g1", "tA", T[0], 3, "2026"),
+        ("p1", "g2", "tA", T[1], 2, "2026"),
+    )
+    store = _make_store(_games(), team_xg=team_xg, player_xg=player_xg)
     fx = _fixture(kickoff=T[6])
     facts = xg_delta.generate(store, fx)
     tA_fact = next(f for f in facts if f.subjects[0].id == "tA")
@@ -537,7 +626,11 @@ def test_xg_delta_underperformer():
         ("g1", "tA", T[0], 1, 3.0, "2026"),
         ("g2", "tA", T[1], 0, 2.0, "2026"),
     )
-    store = _make_store(_games(), team_xg=team_xg)
+    player_xg = _player_xg(
+        ("p1", "g1", "tA", T[0], 1, "2026"),
+        ("p1", "g2", "tA", T[1], 0, "2026"),
+    )
+    store = _make_store(_games(), team_xg=team_xg, player_xg=player_xg)
     fx = _fixture(kickoff=T[6])
     facts = xg_delta.generate(store, fx)
     tA_fact = next(f for f in facts if f.subjects[0].id == "tA")
@@ -550,6 +643,50 @@ def test_xg_delta_no_data():
     fx = _fixture(kickoff=T[6])
     facts = xg_delta.generate(store, fx)
     assert facts == []
+
+
+def test_xg_delta_excludes_own_goals():
+    """Player goals (from player_xg) exclude own goals; team goals_for includes them."""
+    team_xg = _team_xg(("g1", "tA", T[0], 3, 2.0, "2026"))  # actual score 3 (1 is own goal)
+    player_xg = _player_xg(("p1", "g1", "tA", T[0], 2, "2026"))  # players scored 2
+    store = _make_store(_games(), team_xg=team_xg, player_xg=player_xg)
+    fx = _fixture(kickoff=T[6])
+    facts = xg_delta.generate(store, fx)
+    tA_fact = next(f for f in facts if f.subjects[0].id == "tA")
+    # XG_DELTA uses player goals (2), not team goals_for (3)
+    assert tA_fact.values["goals"] == 2
+
+
+def test_xg_delta_text_mentions_own_goals():
+    """XG_DELTA text always contains 'excluding own goals'."""
+    team_xg = _team_xg(("g1", "tA", T[0], 2, 1.5, "2026"))
+    player_xg = _player_xg(("p1", "g1", "tA", T[0], 2, "2026"))
+    store = _make_store(_games(), team_xg=team_xg, player_xg=player_xg)
+    fx = _fixture(kickoff=T[6])
+    facts = xg_delta.generate(store, fx)
+    tA_fact = next(f for f in facts if f.subjects[0].id == "tA")
+    assert "excluding own goals" in tA_fact.text
+
+
+def test_season_rank_vs_xg_delta_own_goals():
+    """SEASON_RANK uses actual goals (includes own goals); XG_DELTA uses player goals."""
+    # Game: tA scores 3 actual goals, but 1 was an own goal by tB
+    games = _games(("g1", T[0], "tA", "tB", 3, 0, "2026", False))
+    team_xg = _team_xg(("g1", "tA", T[0], 3, 2.0, "2026"))
+    player_xg = _player_xg(("p1", "g1", "tA", T[0], 2, "2026"))
+    store = _make_store(games, team_xg=team_xg, player_xg=player_xg)
+    fx = _fixture(kickoff=T[6])
+
+    sr_facts = season_rank.generate(store, fx)
+    xg_facts = xg_delta.generate(store, fx)
+
+    tA_sr = next((f for f in sr_facts if f.subjects[0].id == "tA"), None)
+    tA_xg = next((f for f in xg_facts if f.subjects[0].id == "tA"), None)
+
+    assert tA_sr is not None and tA_xg is not None
+    # SEASON_RANK sees actual goals (3), XG_DELTA sees player goals (2)
+    assert tA_sr.values["goals_for"] == 3
+    assert tA_xg.values["goals"] == 2
 
 
 # ---------------------------------------------------------------------------
@@ -653,9 +790,10 @@ def _build_consistency_facts() -> list[Fact]:
     all_facts += head_to_head.generate(store, fx)
     all_facts += season_rank.generate(store, fx)
 
-    # XG delta
+    # XG delta (include player_xg so goals come from player table)
     txg = _team_xg(*[("g" + str(i), "tA", T[i], 3, 1.5, "2026") for i in range(5)])
-    store2 = _make_store(_games(), team_xg=txg)
+    pxg2 = _player_xg(*[("p1", f"g{i}", "tA", T[i], 3, "2026") for i in range(5)])
+    store2 = _make_store(_games(), team_xg=txg, player_xg=pxg2)
     all_facts += xg_delta.generate(store2, fx)
 
     # Player scoring

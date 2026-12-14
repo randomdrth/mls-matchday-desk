@@ -7,7 +7,7 @@ from matchday.data.models import Fixture
 from matchday.data.store import DataStore
 from matchday.facts.models import EntityRef, Fact, FactType, SourceRef
 
-from ._common import fact_id, team_name, team_perspective
+from ._common import fact_id, pluralize, team_name, team_perspective
 
 
 def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
@@ -33,9 +33,13 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
         ga = int(last5["goals_against"].sum())
         has_ko = bool(last5["knockout_game"].any())
 
-        wdl = f"{wins}W-{draws}D-{losses}L"
+        record_text = (
+            f"{pluralize(wins, 'win', 'wins')}, "
+            f"{pluralize(draws, 'draw', 'draws')}, "
+            f"{pluralize(losses, 'loss', 'losses')}"
+        )
         text = (
-            f"{tname} have gone {wdl} with {gf} goals scored "
+            f"{tname} has gone {record_text} with {gf} goals scored "
             f"and {ga} conceded in their last 5 matches"
         )
         if has_ko:
@@ -59,7 +63,9 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
             "n": 5,
         }
         display: dict[str, str] = {
-            "record": wdl,
+            "wins": str(wins),
+            "draws": str(draws),
+            "losses": str(losses),
             "goals_for": str(gf),
             "goals_against": str(ga),
             "n": "5",

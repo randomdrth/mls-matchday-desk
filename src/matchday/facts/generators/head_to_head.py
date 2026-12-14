@@ -1,6 +1,8 @@
-"""HEAD_TO_HEAD generator: record between the two fixture teams since 2013."""
+"""HEAD_TO_HEAD generator: record between the two fixture teams in the dataset."""
 
 from __future__ import annotations
+
+import zoneinfo
 
 import polars as pl
 
@@ -11,12 +13,16 @@ from matchday.facts.models import EntityRef, Fact, FactType, SourceRef
 
 from ._common import fact_id, team_name
 
+_NY = zoneinfo.ZoneInfo("America/New_York")
+
 
 def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
-    """Return a HEAD_TO_HEAD fact covering all meetings since 2013 (the dataset start).
+    """Return a HEAD_TO_HEAD fact for all meetings between the two teams in the dataset.
 
     Returns [] if the teams have never met before kickoff.
-    Text reflects the perspective of the fixture's home team.
+    - Phrased as 'X has won A, Y has won B, with C draws'.
+    - If the first meeting was after 2013, says 'since their first meeting in YYYY'.
+    - States whether playoff meetings are included.
     """
     games_before = get_games_before(store, fixture.kickoff)
     tid_a = fixture.home_team_id
@@ -48,21 +54,31 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
     name_a = team_name(store, tid_a)
     name_b = team_name(store, tid_b)
 
-    if a_wins > b_wins:
-        text = (
-            f"{name_a} lead {name_b} {a_wins}-{b_wins} ({draws} draws) "
-            f"in {total} meetings since 2013."
-        )
-    elif b_wins > a_wins:
-        text = (
-            f"{name_a} trail {name_b} {a_wins}-{b_wins} ({draws} draws) "
-            f"in {total} meetings since 2013."
-        )
+    # Determine scope year from first meeting date (America/New_York)
+    earliest_utc = h2h.sort("date_time_utc")["date_time_utc"][0]
+    if earliest_utc.tzinfo is None:
+        import datetime
+
+        earliest_utc = earliest_utc.replace(tzinfo=datetime.timezone.utc)
+    first_year = earliest_utc.astimezone(_NY).year
+    if first_year > 2013:
+        since_str = f"since their first meeting in {first_year}"
+        since_year = first_year
     else:
-        text = (
-            f"{name_a} and {name_b} are level at {a_wins} wins apiece ({draws} draws) "
-            f"in {total} meetings since 2013."
-        )
+        since_str = "since 2013"
+        since_year = 2013
+
+    # Playoff note
+    ko_count = int(h2h.filter(pl.col("knockout_game") == True).height)  # noqa: E712
+    if ko_count:
+        playoff_note = f", including {ko_count} playoff {('game' if ko_count == 1 else 'games')}"
+    else:
+        playoff_note = ", regular season only"
+
+    text = (
+        f"{name_a} has won {a_wins}, {name_b} has won {b_wins}, "
+        f"with {draws} draws in {total} meetings {since_str}{playoff_note}."
+    )
 
     dominant_wins = max(a_wins, b_wins)
     dominant_win_rate = dominant_wins / total if total > 0 else 0.5
@@ -73,15 +89,23 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
         "team_b_wins": b_wins,
         "draws": draws,
         "total": total,
-        "since_year": 2013,
+        "since_year": since_year,
+        "ko_count": ko_count,
     }
     display: dict[str, str] = {
         "team_a_wins": str(a_wins),
         "team_b_wins": str(b_wins),
         "draws": str(draws),
         "total": str(total),
-        "since_year": "2013",
+        "since_year": str(since_year),
+        "ko_count": str(ko_count),
     }
+
+    qualifiers = [since_str]
+    if ko_count:
+        qualifiers.append("includes playoff games")
+    else:
+        qualifiers.append("regular season only")
 
     return [
         Fact(
@@ -96,7 +120,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
             text=text,
             values=values,
             display=display,
-            qualifiers=["since 2013", "all competitions"],
+            qualifiers=qualifiers,
             salience=round(salience, 4),
             source=SourceRef(
                 table="games",

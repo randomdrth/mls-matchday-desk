@@ -61,6 +61,11 @@ def ordinal(n: int) -> str:
     return f"{n}{suffixes.get(n % 10, 'th')}"
 
 
+def pluralize(n: int, singular: str, plural: str) -> str:
+    """Return '1 win' or '2 wins' depending on n."""
+    return f"{n} {singular if n == 1 else plural}"
+
+
 def fact_id(fixture_id: str, fact_type: str, subject_id: str, values: dict) -> str:
     """Stable fact_id: hash of sorted values dict."""
     h = hashlib.md5(json.dumps(values, sort_keys=True, default=str).encode()).hexdigest()[:8]

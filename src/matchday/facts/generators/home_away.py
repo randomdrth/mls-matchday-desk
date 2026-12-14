@@ -9,7 +9,7 @@ from matchday.data.models import Fixture
 from matchday.data.store import DataStore
 from matchday.facts.models import EntityRef, Fact, FactType, SourceRef
 
-from ._common import fact_id, team_name
+from ._common import fact_id, pluralize, team_name
 
 
 def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
@@ -35,9 +35,13 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
         ga = int(home_games["away_score"].sum())
         n = len(home_games)
 
-        wdl = f"{wins}W-{draws}D-{losses}L"
+        record_text = (
+            f"{pluralize(wins, 'win', 'wins')}, "
+            f"{pluralize(draws, 'draw', 'draws')}, "
+            f"{pluralize(losses, 'loss', 'losses')}"
+        )
         text = (
-            f"{hname} are {wdl} at home in MLS regular-season play this season "
+            f"{hname} is {record_text} at home in MLS regular-season play this season "
             f"({gf} goals scored, {ga} conceded in {n} matches)."
         )
         points = wins * 3 + draws
@@ -53,7 +57,9 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
             "n": n,
         }
         display: dict[str, str] = {
-            "record": wdl,
+            "wins": str(wins),
+            "draws": str(draws),
+            "losses": str(losses),
             "goals_for": str(gf),
             "goals_against": str(ga),
             "n": str(n),
@@ -97,9 +103,13 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
         ga = int(away_games["home_score"].sum())
         n = len(away_games)
 
-        wdl = f"{wins}W-{draws}D-{losses}L"
+        record_text = (
+            f"{pluralize(wins, 'win', 'wins')}, "
+            f"{pluralize(draws, 'draw', 'draws')}, "
+            f"{pluralize(losses, 'loss', 'losses')}"
+        )
         text = (
-            f"{aname} are {wdl} away from home in MLS regular-season play this season "
+            f"{aname} is {record_text} away from home in MLS regular-season play this season "
             f"({gf} goals scored, {ga} conceded in {n} matches)."
         )
         points = wins * 3 + draws
@@ -115,7 +125,9 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
             "n": n,
         }
         display = {
-            "record": wdl,
+            "wins": str(wins),
+            "draws": str(draws),
+            "losses": str(losses),
             "goals_for": str(gf),
             "goals_against": str(ga),
             "n": str(n),

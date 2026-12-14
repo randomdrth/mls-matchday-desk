@@ -94,7 +94,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
 
         rank_str = ordinal(pts_rank)
         text = (
-            f"{tname} are {tied_str}{rank_str} in MLS with {pts} points "
+            f"{tname} is {tied_str}{rank_str} in MLS with {pts} points "
             f"({gf} goals scored, {ga} conceded) through {games_played} regular-season matches."
         )
 
