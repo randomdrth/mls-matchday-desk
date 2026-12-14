@@ -1,12 +1,24 @@
 import typer
 
+from matchday.config import settings
+from matchday.data.asof import get_fixture
+from matchday.data.store import DataStore
+from matchday.facts.engine import build_facts
+
 app = typer.Typer(help="MLS Matchday Desk CLI")
 
 
 @app.command()
 def facts(fixture_id: str) -> None:
-    """Compute and print storyline facts for a fixture."""
-    typer.echo(f"facts: fixture_id={fixture_id} (not implemented yet)")
+    """Compute and print storyline facts for a fixture, sorted by salience."""
+    store = DataStore.from_parquet(settings.data_dir)
+    fixture = get_fixture(store, fixture_id)
+    fact_list = build_facts(store, fixture)
+    if not fact_list:
+        typer.echo("No facts generated.")
+        return
+    for f in fact_list:
+        typer.echo(f"[{f.salience:.2f}] [{f.fact_type.value}] {f.text}")
 
 
 @app.command()

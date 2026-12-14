@@ -3,7 +3,6 @@ from __future__ import annotations
 import unicodedata
 from typing import Literal
 
-import polars as pl
 from rapidfuzz import fuzz
 
 from matchday.data.models import Candidate
@@ -104,7 +103,10 @@ def _resolve_team(store: DataStore, name: str, top_n: int) -> list[Candidate]:
             hits[tid] = (round(score / 100 * 0.9, 4), canonical)
 
     ranked = sorted(hits.items(), key=lambda x: -x[1][0])[:top_n]
-    return [Candidate(id=tid, name=canonical, score=score, kind="team") for tid, (score, canonical) in ranked]
+    return [
+        Candidate(id=tid, name=canonical, score=score, kind="team")
+        for tid, (score, canonical) in ranked
+    ]
 
 
 def _resolve_player(store: DataStore, name: str, top_n: int) -> list[Candidate]:
