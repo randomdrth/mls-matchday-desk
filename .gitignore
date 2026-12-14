@@ -225,6 +225,8 @@ __marimo__/
 # Project-specific
 /data/
 /runs/
+/memory/
+.claude/settings.local.json
 corpus/
 *.parquet
 *.sqlite
