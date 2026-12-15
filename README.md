@@ -1,0 +1,90 @@
+# MLS Matchday Desk
+
+A verified AI drafting tool for MLS pregame notes, aimed at the trust problem in AI sports content: every claim must trace to a code-computed stat, or it gets flagged for review. Verification is in progress; the pipeline currently drafts and cites, with the checker and eval loop coming next.
+
+![MLS Matchday Desk architecture](docs/architecture.svg)
+
+## Assumed user and workflow
+
+Assumed user: league and club communications staff who write pregame notes before each match. They compile stats and storylines for both teams; broadcasters, reporters, and social teams consume the notes. Errors matter because notes get read on air and reprinted. This workflow is inferred from common practice in US pro sports, not from inside knowledge of MLS.
+
+The agent surfaces the most interesting stats and storylines for a given fixture. Each factual claim cites the specific code-computed fact that supports it, so a staff member can review and approve instead of compiling from scratch.
+
+## Status
+
+**Built**
+- Validated local Parquet cache from American Soccer Analysis: MLS results since 2013 (for head-to-head) and per-game team and player stats for 2025-26
+- As-of leakage protection: every fact uses only games strictly before kickoff, enforced in code with tests
+- 8 deterministic fact types: TEAM_FORM, STREAK, HOME_AWAY_RECORD, HEAD_TO_HEAD, SEASON_RANK, XG_DELTA, PLAYER_SCORING, LAST_MEETING
+- 8-tool MCP server working in Claude Desktop; typed input/output schemas, entity resolution, stable fact IDs
+- LangGraph agent drafting cited notes with local Qwen 3.5 4B and 9B via Ollama
+- JSONL run log with per-node timings, token counts, git sha, and dirty flag
+
+**In progress**
+- Code-only claim verifier (CITATION, NUMBER, NAME, CONTEXT, UNSUPPORTED error types)
+- Verify-revise loop (max 2 rounds, loop on/off flag)
+- Human review interrupt with CLI and FastAPI endpoints
+- Evals: how many injected errors the verifier catches, and whether a verify-revise loop makes a 4B local model as reliable as a 9B; plus golden Q&A, error attribution, retrieval check
+- pgvector retriever (currently using in-memory salience index)
+
+## Sample output
+
+Pregame notes for San Jose Earthquakes vs Austin FC, 4/22/2026 10:30 PM ET. Generated with the 9B model, no verification pass yet:
+
+```
+## Headline
+- San Jose Earthquakes enters as MLS leaders with 21 points after 8 matches, while Austin FC
+  sits tied for 23rd with just 7 points.
+  [7VqGXPjeQv:SEASON_RANK:0KPqjA456v:f4ae9299, 7VqGXPjeQv:SEASON_RANK:gpMOLwl5zy:5edb5f4f]
+- The Earthquakes are on a 4-game winning streak, whereas Austin FC has gone 6 matches without
+  a win.
+  [7VqGXPjeQv:STREAK:0KPqjA456v:winning:d5dd86b4, 7VqGXPjeQv:STREAK:gpMOLwl5zy:winless:b7f6bd86]
+
+## Form
+- San Jose has won 4 of their last 5 matches, scoring 11 goals and conceding only 3.
+  [7VqGXPjeQv:TEAM_FORM:0KPqjA456v:031ba7b9]
+- Austin FC is winless in their last 4 away matches, having scored 7 and conceded 10 on the road.
+  [7VqGXPjeQv:HOME_AWAY_RECORD:gpMOLwl5zy:ffcb95ae]
+
+## Head to Head
+- San Jose leads the series with 3 wins to Austin FC's 2 in 11 meetings since 2021.
+  [7VqGXPjeQv:HEAD_TO_HEAD:0KPqjA456v:gpMOLwl5zy:e226d0ec]
+- The teams last met on October 18, 2025: San Jose defeated Austin FC 2-1 at home.
+  [7VqGXPjeQv:LAST_MEETING:0KPqjA456v:gpMOLwl5zy:a3ec7181]
+
+## Players
+- Ousseni Bouda leads San Jose with 4 goals this season, including 2 in his last 5 appearances.
+  [7VqGXPjeQv:PLAYER_SCORING:ljqELmeo5x:574c87c9]
+```
+
+This run shows two issues a reviewer would fix: "MLS leaders" (San Jose was tied for 1st with Vancouver) and a typo ("23th"). The verifier in progress is designed to flag the first; typos are left to human review.
+
+## How to run
+
+```bash
+git clone https://github.com/randomdrth/mls-matchday-desk
+cd mls-matchday-desk
+uv sync
+
+# Fetch and cache ASA data (run once; only script that calls the API)
+uv run python scripts/build_cache.py
+
+# Print facts for a fixture
+uv run matchday facts 7VqGXPjeQv
+
+# Generate notes
+uv run matchday notes 7VqGXPjeQv --model large
+```
+
+For MCP server setup in Claude Desktop, see [docs/MCP.md](docs/MCP.md).
+
+Requires Python 3.11+, [uv](https://github.com/astral-sh/uv), and [Ollama](https://ollama.com) with `qwen3.5:4b`, `qwen3.5:9b`, and `nomic-embed-text`. Copy `.env.example` to `.env` and set the model tags after running `ollama list`.
+
+## Data
+
+Stats from [American Soccer Analysis](https://www.americansocceranalysis.com) via the
+[`itscalledsoccer`](https://github.com/American-Soccer-Analysis/itscalledsoccer) Python client (MIT license). Per-game stats cover 2025-26; head-to-head history goes back to 2013. Data is fetched locally and not redistributed.
+
+## Built with Claude Code
+
+Built with [Claude Code](https://claude.ai/claude-code). See [CLAUDE.md](CLAUDE.md) for the working agreement and the commit history for a step-by-step record.

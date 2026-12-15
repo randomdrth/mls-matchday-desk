@@ -61,8 +61,6 @@ We do not claim the idea is new. Know the landscape:
 3. A measured quality, cost and latency comparison of small local open-weight models, with and without the verify-revise loop.
 4. Error attribution by pipeline stage, so a team knows where to invest next.
 
-**Interview framing:** "Vendors like Opta sell storyline tools, and MLS's own 2025 test showed the hard part is trust. I built the verification and evaluation layer an in-house team would need, whether they build these tools or buy them."
-
 Sources:
 - https://awfulannouncing.com/mls/ai-generated-match-recaps-criticism.html
 - https://www.wwt.com/news/mls-partnership-shows-how-ai-could-shape-sports-fandom
@@ -258,7 +256,7 @@ For each claim, given its cited facts and the fixture:
 | Relevance | RETRIEVAL_IRRELEVANT | every cited fact's subjects include a fixture team or one of its players |
 | Numbers | NUMBER | every number in the claim (digits, decimals, percents, ordinals, spelled one to twenty) matches a value in the cited facts' `values` or `display`, after rounding to display precision |
 | Names | NAME | every team or player mentioned (lexicon match from the cache, with aliases) is a fixture team or a subject of a cited fact |
-| Context | CONTEXT | qualifier groups ({home, away, road}, {last N, season, since 2013}, {wins, losses, draws, unbeaten, winless}, {scored, conceded}) in the claim do not conflict with the cited facts' qualifiers |
+| Context | CONTEXT | qualifier groups ({home, away, road}, {last N, season, since 2013}, {wins, losses, draws, unbeaten, winless}, {scored, conceded}, {tied, sole}) in the claim do not conflict with the cited facts' qualifiers. A claim implying sole position ("leaders", "top of", "leads MLS") fails CONTEXT when the cited fact says "tied". |
 | Support | UNSUPPORTED | claim has no fact_ids |
 
 Statuses: VERIFIED, FAILED (with error types), UNSUPPORTED.
