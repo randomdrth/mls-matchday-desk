@@ -2,12 +2,41 @@
 
 from __future__ import annotations
 
+import subprocess
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
+
+
+def _git_sha() -> str:
+    """Return the short git commit hash, or 'unknown' if unavailable."""
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        return result.stdout.strip() or "unknown"
+    except Exception:
+        return "unknown"
+
+
+def _git_dirty() -> bool:
+    """Return True if the working tree has uncommitted changes."""
+    try:
+        result = subprocess.run(
+            ["git", "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        return bool(result.stdout.strip())
+    except Exception:
+        return False
 
 
 class RunRecord(BaseModel):
@@ -20,6 +49,8 @@ class RunRecord(BaseModel):
     think: bool
     num_ctx: int
     loop: bool
+    git_sha: str = Field(default_factory=_git_sha)
+    dirty: bool = Field(default_factory=_git_dirty)
     node_timings: dict[str, float]  # node_name -> seconds
     token_counts: list[dict[str, Any]]  # [{node, input_tokens, output_tokens}]
     parse_failures: int

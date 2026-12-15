@@ -74,5 +74,8 @@ class AgentState(TypedDict):
     node_timings: dict[str, float]
     token_counts: list[dict[str, Any]]  # [{node, input_tokens, output_tokens}]
 
+    # Set by retrieve if no facts found; causes graph to terminate before draft
+    error: str | None
+
     # Filled by finalize
     final_notes: str | None

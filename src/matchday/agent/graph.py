@@ -51,7 +51,10 @@ def build_graph() -> StateGraph:
     g.set_entry_point("load_fixture")
     g.add_edge("load_fixture", "plan")
     g.add_edge("plan", "retrieve")
-    g.add_edge("retrieve", "draft")
+    g.add_conditional_edges(
+        "retrieve",
+        lambda s: END if s.get("error") else "draft",
+    )
     g.add_edge("draft", "verify")
     g.add_edge("verify", "human_review")
     g.add_edge("human_review", "finalize")
@@ -183,6 +186,7 @@ async def run_notes(
         "parse_failures": 0,
         "node_timings": {},
         "token_counts": [],
+        "error": None,
         "final_notes": None,
     }
 

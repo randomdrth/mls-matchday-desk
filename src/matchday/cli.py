@@ -62,6 +62,11 @@ def notes(
         )
     )
 
+    # Surface retrieval error (no facts found)
+    if result.get("error"):
+        typer.echo(f"\n[error] {result['error']}", err=True)
+        raise typer.Exit(code=1)
+
     # Print notes
     typer.echo("\n" + "=" * 70)
     typer.echo(result.get("final_notes", "(no notes generated)"))

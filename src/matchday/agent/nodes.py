@@ -219,6 +219,23 @@ async def retrieve(state: AgentState, config: RunnableConfig) -> dict:
                 seen_ids.add(fid)
                 facts_ordered.append(f)
 
+    # Guard: stop if no facts were retrieved
+    if not facts_ordered:
+        elapsed = round(time.monotonic() - t0, 3)
+        _log("retrieve", f"done in {elapsed}s -- 0 facts; stopping")
+        timings = dict(state.get("node_timings") or {})
+        timings["retrieve"] = elapsed
+        return {
+            "retrieved_facts": [],
+            "label_map": {},
+            "node_timings": timings,
+            "error": (
+                f"No facts retrieved for fixture {fixture_id}. "
+                "Cannot draft notes without data. "
+                "Check that the fixture exists and facts have been built."
+            ),
+        }
+
     # Assign labels F1, F2, ...
     label_map: dict[str, str] = {}
     for i, f in enumerate(facts_ordered, start=1):
@@ -232,6 +249,7 @@ async def retrieve(state: AgentState, config: RunnableConfig) -> dict:
         "retrieved_facts": facts_ordered,
         "label_map": label_map,
         "node_timings": timings,
+        "error": None,
     }
 
 

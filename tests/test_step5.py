@@ -456,3 +456,123 @@ def test_runrecord_schema():
     assert dumped["fixture_id"] == "fx_test"
     assert "created_at" in dumped
     assert dumped["parse_failures"] == 0
+
+
+def test_runrecord_has_git_sha_and_dirty():
+    """RunRecord includes git_sha (non-empty string) and dirty (bool)."""
+    record = RunRecord(
+        run_id="test-002",
+        fixture_id="fx_test",
+        model="small",
+        think=False,
+        num_ctx=8192,
+        loop=False,
+        node_timings={},
+        token_counts=[],
+        parse_failures=0,
+        claims=[],
+    )
+    dumped = record.model_dump()
+    assert "git_sha" in dumped
+    assert isinstance(dumped["git_sha"], str)
+    assert len(dumped["git_sha"]) > 0
+    assert "dirty" in dumped
+    assert isinstance(dumped["dirty"], bool)
+
+
+def test_runrecord_git_sha_explicit():
+    """RunRecord accepts explicit git_sha and dirty overrides."""
+    record = RunRecord(
+        run_id="test-003",
+        fixture_id="fx_test",
+        model="small",
+        think=False,
+        num_ctx=8192,
+        loop=False,
+        node_timings={},
+        token_counts=[],
+        parse_failures=0,
+        claims=[],
+        git_sha="abc1234",
+        dirty=True,
+    )
+    assert record.git_sha == "abc1234"
+    assert record.dirty is True
+
+
+async def _empty_search(fixture_id: str, query: str, k: int) -> list[dict]:
+    """Stub search function that always returns empty."""
+    return []
+
+
+def _run_empty(tmp_runs):
+    """Run the full graph with an empty search_fn. Returns the final state."""
+    from matchday.agent.graph import build_graph
+
+    store = _make_store()
+    plan_obj = _make_stub_plan()
+
+    class PlanOnlyLLM:
+        def with_structured_output(self, schema, **kwargs):
+            from matchday.agent.state import PlanOutput
+
+            if schema is PlanOutput:
+                return StubStructuredChain(plan_obj)
+            return StubStructuredChain(None)
+
+    async def _run():
+        graph = build_graph()
+        config = {
+            "configurable": {
+                "store": store,
+                "llm": PlanOnlyLLM(),
+                "search_fn": _empty_search,
+                "team_names": {"tA": "Alpha FC", "tB": "Beta United"},
+                "runs_dir": tmp_runs,
+                "think": False,
+                "num_ctx": 8192,
+            }
+        }
+        from matchday.agent.state import AgentState
+
+        initial: AgentState = {
+            "fixture_id": "fx_test",
+            "model_role": "small",
+            "loop": False,
+            "fixture": None,
+            "angles": [],
+            "retrieved_facts": [],
+            "label_map": {},
+            "draft": None,
+            "verification": None,
+            "revise_count": 0,
+            "run_id": "test-empty-001",
+            "parse_failures": 0,
+            "node_timings": {},
+            "token_counts": [],
+            "error": None,
+            "final_notes": None,
+        }
+        return await graph.ainvoke(initial, config=config)
+
+    return asyncio.get_event_loop().run_until_complete(_run())
+
+
+def test_empty_retrieval_sets_error(tmp_runs):
+    """When retrieve returns no facts, the graph sets state['error']."""
+    result = _run_empty(tmp_runs)
+    assert result.get("error") is not None
+    assert "No facts retrieved" in result["error"]
+
+
+def test_empty_retrieval_no_final_notes(tmp_runs):
+    """When retrieve returns no facts, final_notes is not set."""
+    result = _run_empty(tmp_runs)
+    assert not result.get("final_notes")
+
+
+def test_empty_retrieval_no_run_log(tmp_runs):
+    """When retrieve returns no facts, no run log is written."""
+    _run_empty(tmp_runs)
+    run_log = tmp_runs / "runs.jsonl"
+    assert not run_log.exists(), "Run log should not be written when retrieval is empty"
