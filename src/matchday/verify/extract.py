@@ -6,7 +6,9 @@ Extracts all numeric values present in text, covering:
 - Percents: 42%, 3.5%
 - Ordinals: 3rd, 1st -> 3, 1
 - Record tokens: 3W, 2D, 1L -> 3, 2, 1
-- Spelled numbers: one through twenty
+- Spelled cardinal numbers: zero through twenty
+- Spelled ordinal numbers: first through twentieth
+- Date strings: "October 18, 2025" (extract_dates)
 """
 
 from __future__ import annotations
@@ -37,6 +39,30 @@ _SPELLED: dict[str, int] = {
     "twenty": 20,
 }
 
+# Spelled ordinals: first through twentieth
+_SPELLED_ORDINALS: dict[str, int] = {
+    "first": 1,
+    "second": 2,
+    "third": 3,
+    "fourth": 4,
+    "fifth": 5,
+    "sixth": 6,
+    "seventh": 7,
+    "eighth": 8,
+    "ninth": 9,
+    "tenth": 10,
+    "eleventh": 11,
+    "twelfth": 12,
+    "thirteenth": 13,
+    "fourteenth": 14,
+    "fifteenth": 15,
+    "sixteenth": 16,
+    "seventeenth": 17,
+    "eighteenth": 18,
+    "nineteenth": 19,
+    "twentieth": 20,
+}
+
 # Master pattern: alternatives tried left-to-right (most specific first).
 # Signed numbers require NOT being preceded by a word char (digit/letter/underscore)
 # so that hyphens in "3W-1D-1L" or "3-1" are not misread as negative signs.
@@ -55,12 +81,24 @@ _SPELLED_RE = re.compile(
     re.IGNORECASE,
 )
 
+_SPELLED_ORDINALS_RE = re.compile(
+    r"\b(" + "|".join(_SPELLED_ORDINALS.keys()) + r")\b",
+    re.IGNORECASE,
+)
+
+# Date pattern: "October 18, 2025" or "April 22, 2026"
+_MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
+_DATE_RE = re.compile(
+    r"\b(?:" + _MONTHS + r")\s+\d{1,2},?\s+\d{4}\b",
+    re.IGNORECASE,
+)
+
 
 def extract_numbers(text: str) -> set[float]:
     """Return all numeric values present in text.
 
     Applies patterns in priority order so that "+4.2" yields 4.2 (positive),
-    "3rd" yields 3.0, "3W" yields 3.0, and "five" yields 5.0.
+    "3rd" yields 3.0, "3W" yields 3.0, "five" yields 5.0, and "first" yields 1.0.
     Hyphens used as separators (e.g. "3-1", "3W-1D-1L") are not read as negative signs.
     """
     nums: set[float] = set()
@@ -84,3 +122,26 @@ def extract_numbers(text: str) -> set[float]:
         nums.add(float(_SPELLED[m.group(1).lower()]))
 
     return nums
+
+
+def extract_claim_numbers(text: str) -> set[float]:
+    """Return all numeric values in claim text, including spelled ordinals.
+
+    Use this for claim text in the verifier.  Do NOT use it for fact text
+    (fact generators use 'first meeting' in HEAD_TO_HEAD text where 'first'
+    is nominal, not a numeric rank, so ordinal extraction would produce
+    false positives against fact values).
+    """
+    nums = extract_numbers(text)
+    for m in _SPELLED_ORDINALS_RE.finditer(text):
+        nums.add(float(_SPELLED_ORDINALS[m.group(1).lower()]))
+    return nums
+
+
+def extract_dates(text: str) -> list[str]:
+    """Return full date strings found in text, e.g. ['October 18, 2025'].
+
+    Used by the verifier to compare dates as whole strings against fact
+    display/values before falling back to raw number extraction.
+    """
+    return [m.group(0) for m in _DATE_RE.finditer(text)]

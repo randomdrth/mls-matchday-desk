@@ -1,0 +1,810 @@
+{
+  "fixture": {
+    "game_id": "7VqGXPjeQv",
+    "home_team_id": "0KPqjA456v",
+    "away_team_id": "gpMOLwl5zy",
+    "kickoff": "2026-04-23T02:30:00Z",
+    "season_name": "2026",
+    "knockout_game": false
+  },
+  "facts": [
+    {
+      "fact_id": "7VqGXPjeQv:FIXTURE_CONTEXT:fixture:82036675",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "FIXTURE_CONTEXT",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "team",
+          "id": "0KPqjA456v",
+          "name": "San Jose Earthquakes"
+        },
+        {
+          "kind": "team",
+          "id": "gpMOLwl5zy",
+          "name": "Austin FC"
+        }
+      ],
+      "text": "San Jose Earthquakes host Austin FC on April 22, 2026 at 10:30 PM ET.",
+      "values": {
+        "home_team_id": "0KPqjA456v",
+        "away_team_id": "gpMOLwl5zy",
+        "kickoff_date": "April 22, 2026",
+        "kickoff_time_et": "10:30 PM",
+        "kickoff_day": 22,
+        "kickoff_month": 4,
+        "kickoff_year": 2026,
+        "kickoff_hour": 22,
+        "kickoff_minute": 30
+      },
+      "display": {
+        "kickoff": "April 22, 2026 at 10:30 PM ET",
+        "date": "April 22, 2026",
+        "time_et": "10:30 PM ET"
+      },
+      "qualifiers": [
+        "kickoff",
+        "fixture context"
+      ],
+      "salience": 1.0,
+      "source": {
+        "table": "fixture",
+        "filters": {},
+        "game_ids": [
+          "7VqGXPjeQv"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:SEASON_RANK:0KPqjA456v:f4ae9299",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "SEASON_RANK",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "team",
+          "id": "0KPqjA456v",
+          "name": "San Jose Earthquakes"
+        }
+      ],
+      "text": "San Jose Earthquakes is tied for 1st in MLS with 21 points (17 goals scored, 3 conceded) through 8 regular-season matches.",
+      "values": {
+        "pts_rank": 1,
+        "points": 21,
+        "goals_for": 17,
+        "goals_against": 3,
+        "games_played": 8,
+        "n_teams": 30
+      },
+      "display": {
+        "rank": "tied for 1st",
+        "points": "21",
+        "goals_for": "17",
+        "goals_against": "3",
+        "games_played": "8"
+      },
+      "qualifiers": [
+        "2026 season",
+        "regular season",
+        "MLS"
+      ],
+      "salience": 1.0,
+      "source": {
+        "table": "games",
+        "filters": {
+          "season": "2026",
+          "knockout_game": false
+        },
+        "game_ids": [
+          "p6qbYzO650",
+          "7vQ7RXrYqD",
+          "gpMOglznMz",
+          "eVq36laD5W",
+          "4wM4O82pQj",
+          "wvq9kwawMW",
+          "ljqEdkAz5x",
+          "xW5pOJ6dMg"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:SEASON_RANK:gpMOLwl5zy:5edb5f4f",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "SEASON_RANK",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "team",
+          "id": "gpMOLwl5zy",
+          "name": "Austin FC"
+        }
+      ],
+      "text": "Austin FC is tied for 23rd in MLS with 7 points (11 goals scored, 14 conceded) through 8 regular-season matches.",
+      "values": {
+        "pts_rank": 23,
+        "points": 7,
+        "goals_for": 11,
+        "goals_against": 14,
+        "games_played": 8,
+        "n_teams": 30
+      },
+      "display": {
+        "rank": "tied for 23rd",
+        "points": "7",
+        "goals_for": "11",
+        "goals_against": "14",
+        "games_played": "8"
+      },
+      "qualifiers": [
+        "2026 season",
+        "regular season",
+        "MLS"
+      ],
+      "salience": 0.5172,
+      "source": {
+        "table": "games",
+        "filters": {
+          "season": "2026",
+          "knockout_game": false
+        },
+        "game_ids": [
+          "odMXVzR2qY",
+          "2lqROeRWQr",
+          "Oa5wP6Yjq1",
+          "N6Mmgz7ZqE",
+          "KPqj3zoRQ6",
+          "vzqoYz9kMa",
+          "eVq36lkD5W",
+          "9YqdeZ2LQv"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:STREAK:0KPqjA456v:winning:d5dd86b4",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "STREAK",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "team",
+          "id": "0KPqjA456v",
+          "name": "San Jose Earthquakes"
+        }
+      ],
+      "text": "San Jose Earthquakes is on a 4-game winning streak.",
+      "values": {
+        "length": 4,
+        "subtype": "winning"
+      },
+      "display": {
+        "length": "4"
+      },
+      "qualifiers": [
+        "winning streak"
+      ],
+      "salience": 0.4,
+      "source": {
+        "table": "games",
+        "filters": {
+          "team_id": "0KPqjA456v",
+          "streak_type": "winning"
+        },
+        "game_ids": [
+          "p6qbYzO650",
+          "7vQ7RXrYqD",
+          "gpMOglznMz",
+          "eVq36laD5W"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:STREAK:gpMOLwl5zy:winless:b7f6bd86",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "STREAK",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "team",
+          "id": "gpMOLwl5zy",
+          "name": "Austin FC"
+        }
+      ],
+      "text": "Austin FC has gone 6 matches without a win.",
+      "values": {
+        "length": 6,
+        "subtype": "winless"
+      },
+      "display": {
+        "length": "6"
+      },
+      "qualifiers": [
+        "winless run"
+      ],
+      "salience": 0.6,
+      "source": {
+        "table": "games",
+        "filters": {
+          "team_id": "gpMOLwl5zy",
+          "streak_type": "winless"
+        },
+        "game_ids": [
+          "odMXVzR2qY",
+          "2lqROeRWQr",
+          "Oa5wP6Yjq1",
+          "N6Mmgz7ZqE",
+          "KPqj3zoRQ6",
+          "vzqoYz9kMa"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:TEAM_FORM:0KPqjA456v:031ba7b9",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "TEAM_FORM",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "team",
+          "id": "0KPqjA456v",
+          "name": "San Jose Earthquakes"
+        }
+      ],
+      "text": "San Jose Earthquakes has gone 4 wins, 0 draws, 1 loss with 11 goals scored and 3 conceded in their last 5 matches.",
+      "values": {
+        "wins": 4,
+        "draws": 0,
+        "losses": 1,
+        "goals_for": 11,
+        "goals_against": 3,
+        "n": 5
+      },
+      "display": {
+        "wins": "4",
+        "draws": "0",
+        "losses": "1",
+        "goals_for": "11",
+        "goals_against": "3",
+        "n": "5"
+      },
+      "qualifiers": [
+        "last 5"
+      ],
+      "salience": 0.6,
+      "source": {
+        "table": "games",
+        "filters": {
+          "team_id": "0KPqjA456v",
+          "n": 5
+        },
+        "game_ids": [
+          "4wM4O82pQj",
+          "eVq36laD5W",
+          "gpMOglznMz",
+          "7vQ7RXrYqD",
+          "p6qbYzO650"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:TEAM_FORM:gpMOLwl5zy:14fbcd79",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "TEAM_FORM",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "team",
+          "id": "gpMOLwl5zy",
+          "name": "Austin FC"
+        }
+      ],
+      "text": "Austin FC has gone 0 wins, 3 draws, 2 losses with 7 goals scored and 9 conceded in their last 5 matches.",
+      "values": {
+        "wins": 0,
+        "draws": 3,
+        "losses": 2,
+        "goals_for": 7,
+        "goals_against": 9,
+        "n": 5
+      },
+      "display": {
+        "wins": "0",
+        "draws": "3",
+        "losses": "2",
+        "goals_for": "7",
+        "goals_against": "9",
+        "n": "5"
+      },
+      "qualifiers": [
+        "last 5"
+      ],
+      "salience": 0.6,
+      "source": {
+        "table": "games",
+        "filters": {
+          "team_id": "gpMOLwl5zy",
+          "n": 5
+        },
+        "game_ids": [
+          "KPqj3zoRQ6",
+          "N6Mmgz7ZqE",
+          "Oa5wP6Yjq1",
+          "2lqROeRWQr",
+          "odMXVzR2qY"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:HOME_AWAY_RECORD:gpMOLwl5zy:ffcb95ae",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "HOME_AWAY_RECORD",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "team",
+          "id": "gpMOLwl5zy",
+          "name": "Austin FC"
+        }
+      ],
+      "text": "Austin FC is 0 wins, 2 draws, 2 losses away from home in MLS regular-season play this season (7 goals scored, 10 conceded in 4 matches).",
+      "values": {
+        "wins": 0,
+        "draws": 2,
+        "losses": 2,
+        "goals_for": 7,
+        "goals_against": 10,
+        "n": 4
+      },
+      "display": {
+        "wins": "0",
+        "draws": "2",
+        "losses": "2",
+        "goals_for": "7",
+        "goals_against": "10",
+        "n": "4"
+      },
+      "qualifiers": [
+        "away",
+        "2026 season",
+        "regular season"
+      ],
+      "salience": 0.5333,
+      "source": {
+        "table": "games",
+        "filters": {
+          "team_id": "gpMOLwl5zy",
+          "venue": "away",
+          "season": "2026",
+          "knockout_game": false
+        },
+        "game_ids": [
+          "odMXVzR2qY",
+          "Oa5wP6Yjq1",
+          "KPqj3zoRQ6",
+          "vzqoYz9kMa"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:HEAD_TO_HEAD:0KPqjA456v:gpMOLwl5zy:e226d0ec",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "HEAD_TO_HEAD",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "team",
+          "id": "0KPqjA456v",
+          "name": "San Jose Earthquakes"
+        },
+        {
+          "kind": "team",
+          "id": "gpMOLwl5zy",
+          "name": "Austin FC"
+        }
+      ],
+      "text": "San Jose Earthquakes has won 3, Austin FC has won 2, with 6 draws in 11 meetings since their first meeting in 2021, regular season only.",
+      "values": {
+        "team_a_wins": 3,
+        "team_b_wins": 2,
+        "draws": 6,
+        "total": 11,
+        "since_year": 2021,
+        "ko_count": 0
+      },
+      "display": {
+        "team_a_wins": "3",
+        "team_b_wins": "2",
+        "draws": "6",
+        "total": "11",
+        "since_year": "2021",
+        "ko_count": "0"
+      },
+      "qualifiers": [
+        "since their first meeting in 2021",
+        "regular season only"
+      ],
+      "salience": 0.4545,
+      "source": {
+        "table": "games",
+        "filters": {
+          "team_a": "0KPqjA456v",
+          "team_b": "gpMOLwl5zy"
+        },
+        "game_ids": [
+          "KXMeZ2yB56",
+          "4wM4b3VAqj",
+          "315VzAa959",
+          "ljqEkvbAMx",
+          "odMX0jvGMY",
+          "KXMeEABkM6",
+          "315VVweY59",
+          "2lqRoxW0Qr",
+          "9z5kKo2b5A",
+          "jYQJl9kE5G",
+          "N6MmX2y0QE"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:LAST_MEETING:0KPqjA456v:gpMOLwl5zy:a3ec7181",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "LAST_MEETING",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "team",
+          "id": "0KPqjA456v",
+          "name": "San Jose Earthquakes"
+        },
+        {
+          "kind": "team",
+          "id": "gpMOLwl5zy",
+          "name": "Austin FC"
+        }
+      ],
+      "text": "The last meeting was on October 18, 2025: San Jose Earthquakes hosted Austin FC (regular season), final score 2-1.",
+      "values": {
+        "date_str": "October 18, 2025",
+        "home_team_id": "0KPqjA456v",
+        "away_team_id": "gpMOLwl5zy",
+        "home_score": 2,
+        "away_score": 1,
+        "knockout": 0
+      },
+      "display": {
+        "date_str": "October 18, 2025",
+        "home_score": "2",
+        "away_score": "1",
+        "score": "2-1"
+      },
+      "qualifiers": [
+        "regular season",
+        "October 18, 2025"
+      ],
+      "salience": 0.5,
+      "source": {
+        "table": "games",
+        "filters": {
+          "team_a": "0KPqjA456v",
+          "team_b": "gpMOLwl5zy"
+        },
+        "game_ids": [
+          "KXMeZ2yB56"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:PLAYER_SCORING:ljqELmeo5x:574c87c9",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "PLAYER_SCORING",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "player",
+          "id": "ljqELmeo5x",
+          "name": "Ousseni Bouda"
+        },
+        {
+          "kind": "team",
+          "id": "0KPqjA456v",
+          "name": "San Jose Earthquakes"
+        }
+      ],
+      "text": "Ousseni Bouda has scored 4 goals for San Jose Earthquakes this season (2 in his last 5 appearances).",
+      "values": {
+        "season_goals": 4,
+        "last5_goals": 2,
+        "last5_apps": 5
+      },
+      "display": {
+        "season_goals": "4",
+        "last5_goals": "2",
+        "last5_apps": "5"
+      },
+      "qualifiers": [
+        "2026 season"
+      ],
+      "salience": 0.625,
+      "source": {
+        "table": "player_xgoals_by_game",
+        "filters": {
+          "team_id": "0KPqjA456v",
+          "player_id": "ljqELmeo5x",
+          "season_name": "2026"
+        },
+        "game_ids": [
+          "xW5pOJ6dMg",
+          "ljqEdkAz5x",
+          "wvq9kwawMW",
+          "4wM4O82pQj",
+          "eVq36laD5W",
+          "gpMOglznMz",
+          "7vQ7RXrYqD",
+          "p6qbYzO650"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:PLAYER_SCORING:4JMAkkK1qK:9bd01c64",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "PLAYER_SCORING",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "player",
+          "id": "4JMAkkK1qK",
+          "name": "Preston Judd"
+        },
+        {
+          "kind": "team",
+          "id": "0KPqjA456v",
+          "name": "San Jose Earthquakes"
+        }
+      ],
+      "text": "Preston Judd has scored 3 goals for San Jose Earthquakes this season (1 in his last 5 appearances).",
+      "values": {
+        "season_goals": 3,
+        "last5_goals": 1,
+        "last5_apps": 5
+      },
+      "display": {
+        "season_goals": "3",
+        "last5_goals": "1",
+        "last5_apps": "5"
+      },
+      "qualifiers": [
+        "2026 season"
+      ],
+      "salience": 0.4688,
+      "source": {
+        "table": "player_xgoals_by_game",
+        "filters": {
+          "team_id": "0KPqjA456v",
+          "player_id": "4JMAkkK1qK",
+          "season_name": "2026"
+        },
+        "game_ids": [
+          "xW5pOJ6dMg",
+          "ljqEdkAz5x",
+          "wvq9kwawMW",
+          "4wM4O82pQj",
+          "eVq36laD5W",
+          "gpMOglznMz",
+          "7vQ7RXrYqD",
+          "p6qbYzO650"
+        ]
+      }
+    },
+    {
+      "fact_id": "7VqGXPjeQv:STREAK:gpMOLwl5zy:scoring:2efe12d4",
+      "fixture_id": "7VqGXPjeQv",
+      "fact_type": "STREAK",
+      "as_of": "2026-04-23T02:30:00Z",
+      "subjects": [
+        {
+          "kind": "team",
+          "id": "gpMOLwl5zy",
+          "name": "Austin FC"
+        }
+      ],
+      "text": "Austin FC has scored in 3 consecutive matches.",
+      "values": {
+        "length": 3,
+        "subtype": "scoring"
+      },
+      "display": {
+        "length": "3"
+      },
+      "qualifiers": [
+        "scoring run"
+      ],
+      "salience": 0.3,
+      "source": {
+        "table": "games",
+        "filters": {
+          "team_id": "gpMOLwl5zy",
+          "streak_type": "scoring"
+        },
+        "game_ids": [
+          "odMXVzR2qY",
+          "2lqROeRWQr",
+          "Oa5wP6Yjq1"
+        ]
+      }
+    }
+  ],
+  "runs": {
+    "e3a26e62-9bdf-4311-974e-b35be571b737": {
+      "model": "large",
+      "claims": [
+        {
+          "claim_id": "C1",
+          "section": "headline",
+          "text": "San Jose Earthquakes enters as MLS leaders with 21 points after 8 matches, while Austin FC sits tied for 23th with just 7 points.",
+          "fact_ids": [
+            "7VqGXPjeQv:SEASON_RANK:0KPqjA456v:f4ae9299",
+            "7VqGXPjeQv:SEASON_RANK:gpMOLwl5zy:5edb5f4f"
+          ]
+        },
+        {
+          "claim_id": "C2",
+          "section": "headline",
+          "text": "The Earthquakes are on a 4-game winning streak, whereas Austin FC has gone 6 matches without a win.",
+          "fact_ids": [
+            "7VqGXPjeQv:STREAK:0KPqjA456v:winning:d5dd86b4",
+            "7VqGXPjeQv:STREAK:gpMOLwl5zy:winless:b7f6bd86"
+          ]
+        },
+        {
+          "claim_id": "C3",
+          "section": "form",
+          "text": "San Jose has won 4 of their last 5 matches, scoring 11 goals and conceding only 3 in that span.",
+          "fact_ids": [
+            "7VqGXPjeQv:TEAM_FORM:0KPqjA456v:031ba7b9"
+          ]
+        },
+        {
+          "claim_id": "C4",
+          "section": "form",
+          "text": "Austin FC has drawn 3 times and lost 2 of their last 5 matches, tallying 7 goals scored against 9 conceded.",
+          "fact_ids": [
+            "7VqGXPjeQv:TEAM_FORM:gpMOLwl5zy:14fbcd79"
+          ]
+        },
+        {
+          "claim_id": "C5",
+          "section": "form",
+          "text": "Austin FC is winless in their last 4 away matches this season, having scored 7 and conceded 10 on the road.",
+          "fact_ids": [
+            "7VqGXPjeQv:HOME_AWAY_RECORD:gpMOLwl5zy:ffcb95ae"
+          ]
+        },
+        {
+          "claim_id": "C6",
+          "section": "head_to_head",
+          "text": "San Jose leads the all-time regular-season series with 3 wins compared to Austin FC's 2 wins in 11 meetings since 2021.",
+          "fact_ids": [
+            "7VqGXPjeQv:HEAD_TO_HEAD:0KPqjA456v:gpMOLwl5zy:e226d0ec"
+          ]
+        },
+        {
+          "claim_id": "C7",
+          "section": "head_to_head",
+          "text": "The teams last met on October 18, 2025, when San Jose defeated Austin FC 2-1 at home.",
+          "fact_ids": [
+            "7VqGXPjeQv:LAST_MEETING:0KPqjA456v:gpMOLwl5zy:a3ec7181"
+          ]
+        },
+        {
+          "claim_id": "C8",
+          "section": "players",
+          "text": "Ousseni Bouda leads San Jose with 4 goals this season, including 2 strikes in his last 5 appearances.",
+          "fact_ids": [
+            "7VqGXPjeQv:PLAYER_SCORING:ljqELmeo5x:574c87c9"
+          ]
+        },
+        {
+          "claim_id": "C9",
+          "section": "players",
+          "text": "Preston Judd has contributed 3 goals for San Jose this season, with 1 goal in his last 5 matches.",
+          "fact_ids": [
+            "7VqGXPjeQv:PLAYER_SCORING:4JMAkkK1qK:9bd01c64"
+          ]
+        },
+        {
+          "claim_id": "C10",
+          "section": "context",
+          "text": "Austin FC has managed to score in 3 consecutive matches despite their overall winless run.",
+          "fact_ids": [
+            "7VqGXPjeQv:STREAK:gpMOLwl5zy:scoring:2efe12d4"
+          ]
+        }
+      ]
+    },
+    "e8c8a1b6-3a8f-4cf7-a69b-9643f84e3654": {
+      "model": "small",
+      "claims": [
+        {
+          "claim_id": "C1",
+          "section": "headline",
+          "text": "San Jose Earthquakes and Austin FC clash on April 22, 2026 at 10:30 PM ET.",
+          "fact_ids": [
+            "7VqGXPjeQv:SEASON_RANK:0KPqjA456v:f4ae9299"
+          ]
+        },
+        {
+          "claim_id": "C2",
+          "section": "headline",
+          "text": "The Earthquakes sit tied for first in the MLS standings with 21 points through eight matches.",
+          "fact_ids": [
+            "7VqGXPjeQv:SEASON_RANK:0KPqjA456v:f4ae9299"
+          ]
+        },
+        {
+          "claim_id": "C3",
+          "section": "form",
+          "text": "San Jose has won four of their last five matches while Austin FC remains winless in six games.",
+          "fact_ids": [
+            "7VqGXPjeQv:TEAM_FORM:0KPqjA456v:031ba7b9",
+            "7VqGXPjeQv:STREAK:gpMOLwl5zy:winless:b7f6bd86"
+          ]
+        },
+        {
+          "claim_id": "C4",
+          "section": "form",
+          "text": "Austin FC's recent form shows zero wins, three draws, and two losses in their last five fixtures.",
+          "fact_ids": [
+            "7VqGXPjeQv:TEAM_FORM:gpMOLwl5zy:14fbcd79"
+          ]
+        },
+        {
+          "claim_id": "C5",
+          "section": "head_to_head",
+          "text": "Since their first meeting in 2021, San Jose has won three games against Austin FC in the regular season.",
+          "fact_ids": [
+            "7VqGXPjeQv:HEAD_TO_HEAD:0KPqjA456v:gpMOLwl5zy:e226d0ec"
+          ]
+        },
+        {
+          "claim_id": "C6",
+          "section": "head_to_head",
+          "text": "The last meeting occurred on October 18, 2025, where San Jose hosted Austin FC and won 2-1.",
+          "fact_ids": [
+            "7VqGXPjeQv:LAST_MEETING:0KPqjA456v:gpMOLwl5zy:a3ec7181"
+          ]
+        },
+        {
+          "claim_id": "C7",
+          "section": "players",
+          "text": "Ousseni Bouda leads the Earthquakes' scoring with four goals this season, including two in his last five appearances.",
+          "fact_ids": [
+            "7VqGXPjeQv:PLAYER_SCORING:ljqELmeo5x:574c87c9"
+          ]
+        },
+        {
+          "claim_id": "C8",
+          "section": "players",
+          "text": "Preston Judd has contributed three goals for San Jose Earthquakes this season with one in his last five games.",
+          "fact_ids": [
+            "7VqGXPjeQv:PLAYER_SCORING:4JMAkkK1qK:9bd01c64"
+          ]
+        },
+        {
+          "claim_id": "C9",
+          "section": "context",
+          "text": "Austin FC sits tied for 23rd in the MLS standings with only seven points through eight regular-season matches.",
+          "fact_ids": [
+            "7VqGXPjeQv:SEASON_RANK:gpMOLwl5zy:5edb5f4f"
+          ]
+        },
+        {
+          "claim_id": "C10",
+          "section": "context",
+          "text": "In away play this season, Austin FC has recorded zero wins, two draws, and two losses in four matches.",
+          "fact_ids": [
+            "7VqGXPjeQv:HOME_AWAY_RECORD:gpMOLwl5zy:ffcb95ae"
+          ]
+        }
+      ]
+    }
+  }
+}

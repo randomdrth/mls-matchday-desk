@@ -55,6 +55,7 @@ class RunRecord(BaseModel):
     token_counts: list[dict[str, Any]]  # [{node, input_tokens, output_tokens}]
     parse_failures: int
     claims: list[dict[str, Any]]  # NotesDraft claims serialized
+    verification: list[dict[str, Any]] = []  # ClaimResult serialized
 
 
 def write_run(record: RunRecord, runs_dir: Path | str = Path("runs")) -> Path:

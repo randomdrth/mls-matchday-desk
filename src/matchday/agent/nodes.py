@@ -200,7 +200,10 @@ async def plan(state: AgentState, config: RunnableConfig) -> dict:
 
 
 async def retrieve(state: AgentState, config: RunnableConfig) -> dict:
-    """Call search_fn per angle, dedupe, cap at 40, assign F1..Fn labels."""
+    """Call search_fn per angle, dedupe, cap at 40, prepend F0 (fixture context).
+
+    Label map: F0 = fixture context fact, F1..Fn = retrieved storyline facts.
+    """
     _log("retrieve", "start")
     t0 = time.monotonic()
     search_fn = config["configurable"]["search_fn"]
@@ -208,19 +211,19 @@ async def retrieve(state: AgentState, config: RunnableConfig) -> dict:
     angles = state.get("angles") or []
 
     seen_ids: set[str] = set()
-    facts_ordered: list[dict] = []
+    storyline_facts: list[dict] = []
 
     for angle in angles:
         query = angle.get("query", "")
         results = await search_fn(fixture_id, query, 10)
         for f in results:
             fid = f["fact_id"]
-            if fid not in seen_ids and len(facts_ordered) < 40:
+            if fid not in seen_ids and len(storyline_facts) < 40:
                 seen_ids.add(fid)
-                facts_ordered.append(f)
+                storyline_facts.append(f)
 
     # Guard: stop if no facts were retrieved
-    if not facts_ordered:
+    if not storyline_facts:
         elapsed = round(time.monotonic() - t0, 3)
         _log("retrieve", f"done in {elapsed}s -- 0 facts; stopping")
         timings = dict(state.get("node_timings") or {})
@@ -236,13 +239,28 @@ async def retrieve(state: AgentState, config: RunnableConfig) -> dict:
             ),
         }
 
-    # Assign labels F1, F2, ...
-    label_map: dict[str, str] = {}
-    for i, f in enumerate(facts_ordered, start=1):
+    # Build F0 fixture context fact
+    from matchday.data.asof import get_fixture as _get_fixture
+    from matchday.verify.fixture_context import make_fixture_context_fact
+
+    store = config["configurable"].get("store")
+    team_names = config["configurable"].get("team_names", {})
+    fixture_obj = _get_fixture(store, fixture_id)
+    f0 = make_fixture_context_fact(fixture_obj, team_names)
+    f0_dict = f0.model_dump(mode="json")
+
+    # Prepend F0; assign labels F0, F1, F2, ...
+    facts_ordered = [f0_dict] + storyline_facts
+    label_map: dict[str, str] = {"F0": f0_dict["fact_id"]}
+    for i, f in enumerate(storyline_facts, start=1):
         label_map[f"F{i}"] = f["fact_id"]
 
     elapsed = round(time.monotonic() - t0, 3)
-    _log("retrieve", f"done in {elapsed}s -- {len(facts_ordered)} facts, {len(label_map)} labels")
+    _log(
+        "retrieve",
+        f"done in {elapsed}s -- {len(facts_ordered)} facts "
+        f"({len(storyline_facts)} storyline + F0), {len(label_map)} labels",
+    )
     timings = dict(state.get("node_timings") or {})
     timings["retrieve"] = elapsed
     return {
@@ -323,9 +341,32 @@ async def draft(state: AgentState, config: RunnableConfig) -> dict:
 
 
 async def verify(state: AgentState, config: RunnableConfig) -> dict:
-    """Passthrough: will be implemented in step 6."""
-    _log("verify", "passthrough")
-    return {"verification": None}
+    """Verify each claim against its cited facts and the fixture."""
+    _log("verify", "start")
+    t0 = time.monotonic()
+
+    from matchday.verify.verifier import verify_claims
+
+    draft_data = state.get("draft") or {"fixture_id": state["fixture_id"], "claims": []}
+    claims = draft_data.get("claims", [])
+    retrieved_facts = state.get("retrieved_facts") or []
+    fixture = state.get("fixture") or {}
+    store = config["configurable"].get("store")
+
+    results = verify_claims(claims, retrieved_facts, fixture, store=store)
+
+    elapsed = round(time.monotonic() - t0, 3)
+    n_ok = sum(1 for r in results if r.status.value == "VERIFIED")
+    n_fail = sum(1 for r in results if r.status.value == "FAILED")
+    n_uns = sum(1 for r in results if r.status.value == "UNSUPPORTED")
+    _log("verify", f"done in {elapsed}s -- verified={n_ok} failed={n_fail} unsupported={n_uns}")
+
+    timings = dict(state.get("node_timings") or {})
+    timings["verify"] = elapsed
+    return {
+        "verification": [r.model_dump() for r in results],
+        "node_timings": timings,
+    }
 
 
 async def revise(state: AgentState, config: RunnableConfig) -> dict:
@@ -378,6 +419,10 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
         "context": "## Context",
     }
 
+    # Build verification lookup
+    verification = state.get("verification") or []
+    verify_map: dict[str, dict] = {r["claim_id"]: r for r in verification}
+
     for section in sections:
         section_claims = [c for c in claims if c.get("section") == section]
         if not section_claims:
@@ -386,7 +431,17 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
         for c in section_claims:
             cites = ", ".join(c.get("fact_ids", []))
             cite_str = f" *[{cites}]*" if cites else ""
-            lines.append(f"- {c['text']}{cite_str}")
+            vr = verify_map.get(c.get("claim_id", ""), {})
+            status = vr.get("status", "")
+            if status == "VERIFIED":
+                badge = " [VERIFIED]"
+            elif status == "FAILED":
+                badge = f" [FAILED: {vr.get('reason', '')}]"
+            elif status == "UNSUPPORTED":
+                badge = " [UNSUPPORTED]"
+            else:
+                badge = ""
+            lines.append(f"- {c['text']}{cite_str}{badge}")
         lines.append("")
 
     final_notes = "\n".join(lines)
@@ -413,6 +468,7 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
         token_counts=state.get("token_counts") or [],
         parse_failures=state.get("parse_failures", 0),
         claims=claims,
+        verification=state.get("verification") or [],
     )
     write_run(record, runs_dir)
 

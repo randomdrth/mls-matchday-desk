@@ -102,5 +102,63 @@ def review(run_id: str) -> None:
     typer.echo(f"review: run_id={run_id} (not implemented yet)")
 
 
+@app.command()
+def verify(run_id: str) -> None:
+    """Re-verify claims from a logged run and print a per-claim table."""
+    import json
+
+    from matchday.facts.engine import build_facts
+    from matchday.verify.fixture_context import make_fixture_context_fact
+    from matchday.verify.verifier import verify_claims
+
+    runs_file = Path("runs") / "runs.jsonl"
+    if not runs_file.exists():
+        typer.echo("No runs found in runs/.", err=True)
+        raise typer.Exit(1)
+
+    run: dict | None = None
+    with runs_file.open() as f:
+        for line in f:
+            r = json.loads(line)
+            if r["run_id"] == run_id:
+                run = r
+                break
+
+    if run is None:
+        typer.echo(f"Run {run_id} not found.", err=True)
+        raise typer.Exit(1)
+
+    store = DataStore.from_parquet(settings.data_dir)
+    team_names = {r["team_id"]: r["team_name"] for r in store.teams.iter_rows(named=True)}
+
+    fixture = get_fixture(store, run["fixture_id"])
+    facts = build_facts(store, fixture)
+    f0 = make_fixture_context_fact(fixture, team_names)
+
+    all_facts = [f0.model_dump(mode="json")] + [f.model_dump(mode="json") for f in facts]
+    fixture_dict = fixture.model_dump(mode="json")
+
+    results = verify_claims(run["claims"], all_facts, fixture_dict, store=store)
+
+    home_name = team_names.get(fixture.home_team_id, fixture.home_team_id)
+    away_name = team_names.get(fixture.away_team_id, fixture.away_team_id)
+
+    typer.echo(f"\n{home_name} vs {away_name}")
+    typer.echo(f"Run: {run_id}  |  Model: {run['model']}  |  Fixture: {run['fixture_id']}")
+    typer.echo("=" * 90)
+    typer.echo(f"{'Claim':<8} {'Status':<15} {'Errors':<35} Reason")
+    typer.echo("-" * 90)
+    for r in results:
+        errors = ",".join(r.error_types) if r.error_types else "-"
+        reason = r.reason[:34] if r.reason else "-"
+        typer.echo(f"{r.claim_id:<8} {r.status:<15} {errors:<35} {reason}")
+    typer.echo("=" * 90)
+
+    n_ok = sum(1 for r in results if r.status.value == "VERIFIED")
+    n_fail = sum(1 for r in results if r.status.value == "FAILED")
+    n_uns = sum(1 for r in results if r.status.value == "UNSUPPORTED")
+    typer.echo(f"Verified: {n_ok}  |  Failed: {n_fail}  |  Unsupported: {n_uns}")
+
+
 if __name__ == "__main__":
     app()

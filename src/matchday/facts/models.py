@@ -16,6 +16,8 @@ class FactType(StrEnum):
     XG_DELTA = "XG_DELTA"
     PLAYER_SCORING = "PLAYER_SCORING"
     LAST_MEETING = "LAST_MEETING"
+    # Not a storyline fact type; used for the fixture context record (F0)
+    FIXTURE_CONTEXT = "FIXTURE_CONTEXT"
 
 
 class EntityRef(BaseModel):
