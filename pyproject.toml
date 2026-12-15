@@ -14,6 +14,10 @@ dependencies = [
     "itscalledsoccer>=2.4.1",
     "rapidfuzz>=3.14.7",
     "mcp<2",
+    "langchain-ollama>=1.2.0",
+    "langgraph>=1.3.3",
+    "langchain-mcp-adapters>=0.3.2",
+    "langgraph-checkpoint-sqlite>=3.2.0",
 ]
 
 [project.scripts]

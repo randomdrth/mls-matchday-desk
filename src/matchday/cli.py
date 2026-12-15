@@ -1,4 +1,6 @@
+import asyncio
 import zoneinfo
+from pathlib import Path
 
 import polars as pl
 import typer
@@ -44,7 +46,49 @@ def notes(
     loop: bool = typer.Option(False, help="Enable verify-revise loop"),
 ) -> None:
     """Draft pregame match notes for a fixture."""
-    typer.echo(f"notes: fixture_id={fixture_id} model={model} loop={loop} (not implemented yet)")
+    from matchday.agent.graph import run_notes
+
+    typer.echo(f"[matchday] notes: fixture={fixture_id} model={model} loop={loop}")
+    store = DataStore.from_parquet(settings.data_dir)
+    runs_dir = Path("runs")
+
+    result = asyncio.run(
+        run_notes(
+            fixture_id=fixture_id,
+            model_role=model,
+            loop=loop,
+            store=store,
+            runs_dir=runs_dir,
+        )
+    )
+
+    # Print notes
+    typer.echo("\n" + "=" * 70)
+    typer.echo(result.get("final_notes", "(no notes generated)"))
+    typer.echo("=" * 70)
+
+    # Summary stats
+    run_id = result.get("run_id", "?")
+    timings = result.get("node_timings", {})
+    total_latency = sum(timings.values())
+    tokens = result.get("token_counts", [])
+    total_in = sum(t.get("input_tokens", 0) for t in tokens)
+    total_out = sum(t.get("output_tokens", 0) for t in tokens)
+    parse_failures = result.get("parse_failures", 0)
+
+    typer.echo(
+        f"\n[run_id={run_id}] latency={total_latency:.1f}s "
+        f"tokens_in={total_in} tokens_out={total_out} "
+        f"parse_failures={parse_failures}"
+    )
+
+    # Save Markdown to runs/
+    notes_text = result.get("final_notes", "")
+    if notes_text:
+        md_path = runs_dir / f"{run_id}.md"
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        md_path.write_text(notes_text, encoding="utf-8")
+        typer.echo(f"[saved] {md_path}")
 
 
 @app.command()

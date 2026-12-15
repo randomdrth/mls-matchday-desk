@@ -15,6 +15,7 @@ class FactType(StrEnum):
     SEASON_RANK = "SEASON_RANK"
     XG_DELTA = "XG_DELTA"
     PLAYER_SCORING = "PLAYER_SCORING"
+    LAST_MEETING = "LAST_MEETING"
 
 
 class EntityRef(BaseModel):

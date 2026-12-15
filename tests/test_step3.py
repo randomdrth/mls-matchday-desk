@@ -15,6 +15,7 @@ from matchday.facts.engine import build_facts
 from matchday.facts.generators import (
     head_to_head,
     home_away,
+    last_meeting,
     player_scoring,
     season_rank,
     streak,
@@ -546,6 +547,81 @@ def test_h2h_no_playoff_note():
     facts = head_to_head.generate(store, fx)
     assert len(facts) == 1
     assert "regular season only" in facts[0].text
+
+
+# ---------------------------------------------------------------------------
+# LAST_MEETING
+# ---------------------------------------------------------------------------
+
+
+def test_last_meeting_basic():
+    """Most recent meeting is returned as a single fact with correct details."""
+    games = _games(
+        ("g1", T[0], "tA", "tB", 1, 0, "2026", False),  # older
+        ("g2", T[2], "tB", "tA", 2, 1, "2026", False),  # most recent
+    )
+    store = _make_store(games)
+    fx = _fixture(kickoff=T[6])
+    facts = last_meeting.generate(store, fx)
+    assert len(facts) == 1
+    f = facts[0]
+    assert f.fact_type == FactType.LAST_MEETING
+    # Most recent is g2: Beta United hosted Alpha FC, 2-1
+    assert f.values["home_team_id"] == "tB"
+    assert f.values["away_team_id"] == "tA"
+    assert f.values["home_score"] == 2
+    assert f.values["away_score"] == 1
+    assert f.values["knockout"] == 0
+    assert "regular season" in f.text
+    assert "2-1" in f.text
+
+
+def test_last_meeting_playoff():
+    """Playoff game is labeled 'playoff' in the text."""
+    games = _games(
+        ("g1", T[0], "tA", "tB", 1, 0, "2026", False),
+        ("g2", T[2], "tA", "tB", 3, 2, "2026", True),  # playoff
+    )
+    store = _make_store(games)
+    fx = _fixture(kickoff=T[6])
+    facts = last_meeting.generate(store, fx)
+    assert len(facts) == 1
+    assert facts[0].values["knockout"] == 1
+    assert "playoff" in facts[0].text
+
+
+def test_last_meeting_no_prior():
+    """Returns empty list when teams have never met."""
+    games = _games()
+    store = _make_store(games)
+    fx = _fixture(kickoff=T[6])
+    facts = last_meeting.generate(store, fx)
+    assert facts == []
+
+
+def test_last_meeting_salience_fixed():
+    """Salience is always 0.5."""
+    games = _games(("g1", T[0], "tA", "tB", 2, 0, "2026", False))
+    store = _make_store(games)
+    fx = _fixture(kickoff=T[6])
+    facts = last_meeting.generate(store, fx)
+    assert len(facts) == 1
+    assert facts[0].salience == 0.5
+
+
+def test_last_meeting_as_of_excludes_kickoff():
+    """Games on or after kickoff must not appear."""
+    games = _games(
+        ("g1", T[0], "tA", "tB", 1, 0, "2026", False),
+        # g2 at kickoff time -- must be excluded
+        ("g2", T[6], "tA", "tB", 2, 0, "2026", False),
+    )
+    store = _make_store(games)
+    fx = _fixture(kickoff=T[6])
+    facts = last_meeting.generate(store, fx)
+    assert len(facts) == 1
+    # Only g1 is eligible
+    assert facts[0].source.game_ids == ["g1"]
 
 
 # ---------------------------------------------------------------------------
