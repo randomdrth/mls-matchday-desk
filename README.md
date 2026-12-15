@@ -29,35 +29,28 @@ The agent surfaces the most interesting stats and storylines for a given fixture
 
 ## Sample output
 
-Pregame notes for San Jose Earthquakes vs Austin FC, 4/22/2026 10:30 PM ET. Generated with the 9B model, no verification pass yet:
+Excerpt, copied verbatim from runs/e3a26e62-9bdf-4311-974e-b35be571b737.md (9B, no verification yet):
 
 ```
 ## Headline
-- San Jose Earthquakes enters as MLS leaders with 21 points after 8 matches, while Austin FC
-  sits tied for 23rd with just 7 points.
-  [7VqGXPjeQv:SEASON_RANK:0KPqjA456v:f4ae9299, 7VqGXPjeQv:SEASON_RANK:gpMOLwl5zy:5edb5f4f]
-- The Earthquakes are on a 4-game winning streak, whereas Austin FC has gone 6 matches without
-  a win.
-  [7VqGXPjeQv:STREAK:0KPqjA456v:winning:d5dd86b4, 7VqGXPjeQv:STREAK:gpMOLwl5zy:winless:b7f6bd86]
+- San Jose Earthquakes enters as MLS leaders with 21 points after 8 matches, while Austin FC sits tied for 23th with just 7 points. *[7VqGXPjeQv:SEASON_RANK:0KPqjA456v:f4ae9299, 7VqGXPjeQv:SEASON_RANK:gpMOLwl5zy:5edb5f4f]*
+- The Earthquakes are on a 4-game winning streak, whereas Austin FC has gone 6 matches without a win. *[7VqGXPjeQv:STREAK:0KPqjA456v:winning:d5dd86b4, 7VqGXPjeQv:STREAK:gpMOLwl5zy:winless:b7f6bd86]*
 
 ## Form
-- San Jose has won 4 of their last 5 matches, scoring 11 goals and conceding only 3.
-  [7VqGXPjeQv:TEAM_FORM:0KPqjA456v:031ba7b9]
-- Austin FC is winless in their last 4 away matches, having scored 7 and conceded 10 on the road.
-  [7VqGXPjeQv:HOME_AWAY_RECORD:gpMOLwl5zy:ffcb95ae]
+- San Jose has won 4 of their last 5 matches, scoring 11 goals and conceding only 3 in that span. *[7VqGXPjeQv:TEAM_FORM:0KPqjA456v:031ba7b9]*
+- Austin FC has drawn 3 times and lost 2 of their last 5 matches, tallying 7 goals scored against 9 conceded. *[7VqGXPjeQv:TEAM_FORM:gpMOLwl5zy:14fbcd79]*
+- Austin FC is winless in their last 4 away matches this season, having scored 7 and conceded 10 on the road. *[7VqGXPjeQv:HOME_AWAY_RECORD:gpMOLwl5zy:ffcb95ae]*
 
 ## Head to Head
-- San Jose leads the series with 3 wins to Austin FC's 2 in 11 meetings since 2021.
-  [7VqGXPjeQv:HEAD_TO_HEAD:0KPqjA456v:gpMOLwl5zy:e226d0ec]
-- The teams last met on October 18, 2025: San Jose defeated Austin FC 2-1 at home.
-  [7VqGXPjeQv:LAST_MEETING:0KPqjA456v:gpMOLwl5zy:a3ec7181]
+- San Jose leads the all-time regular-season series with 3 wins compared to Austin FC's 2 wins in 11 meetings since 2021. *[7VqGXPjeQv:HEAD_TO_HEAD:0KPqjA456v:gpMOLwl5zy:e226d0ec]*
+- The teams last met on October 18, 2025, when San Jose defeated Austin FC 2-1 at home. *[7VqGXPjeQv:LAST_MEETING:0KPqjA456v:gpMOLwl5zy:a3ec7181]*
 
 ## Players
-- Ousseni Bouda leads San Jose with 4 goals this season, including 2 in his last 5 appearances.
-  [7VqGXPjeQv:PLAYER_SCORING:ljqELmeo5x:574c87c9]
+- Ousseni Bouda leads San Jose with 4 goals this season, including 2 strikes in his last 5 appearances. *[7VqGXPjeQv:PLAYER_SCORING:ljqELmeo5x:574c87c9]*
+- Preston Judd has contributed 3 goals for San Jose this season, with 1 goal in his last 5 matches. *[7VqGXPjeQv:PLAYER_SCORING:4JMAkkK1qK:9bd01c64]*
 ```
 
-This run shows two issues a reviewer would fix: "MLS leaders" (San Jose was tied for 1st with Vancouver) and a typo ("23th"). The verifier in progress is designed to flag the first; typos are left to human review.
+This run shows three issues a reviewer would fix: "MLS leaders" (San Jose was tied for 1st with Vancouver), "all-time" (the data starts in 2013), and a typo ("23th"). The verifier in progress is designed to flag the first two; typos are left to human review.
 
 ## How to run
 
