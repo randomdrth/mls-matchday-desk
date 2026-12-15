@@ -96,15 +96,27 @@ async def _make_mcp_search_fn(fixture_id: str):
 
     async def search_fn(fx_id: str, query: str, k: int) -> list[dict]:
         raw = await search_tool.ainvoke({"fixture_id": fx_id, "query": query, "k": k})
-        # raw is a string (JSON) or already a dict
+        # langchain-mcp-adapters returns: str, dict, or list[TextContentBlock]
         if isinstance(raw, str):
-            try:
-                data = json.loads(raw)
-            except json.JSONDecodeError:
-                return []
+            text = raw
         elif isinstance(raw, dict):
-            data = raw
+            return raw.get("facts", [])
+        elif isinstance(raw, list):
+            # List of TextContentBlock (or similar) objects from the adapter
+            parts = []
+            for block in raw:
+                if hasattr(block, "text"):
+                    parts.append(block.text)
+                elif isinstance(block, dict) and "text" in block:
+                    parts.append(block["text"])
+            text = "".join(parts)
         else:
+            print(f"[search_fn] unexpected type: {type(raw)!r}", file=sys.stderr)
+            return []
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            print(f"[search_fn] JSON decode error on: {text[:200]!r}", file=sys.stderr)
             return []
         return data.get("facts", [])
 
