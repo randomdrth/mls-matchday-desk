@@ -16,8 +16,10 @@ Design notes:
 
 from __future__ import annotations
 
+import sys
 import time
 import zoneinfo
+from datetime import datetime
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -32,6 +34,14 @@ from matchday.agent.prompts import (
 from matchday.agent.state import AgentState, NotesDraft, PlanOutput
 
 _NY = zoneinfo.ZoneInfo("America/New_York")
+
+
+def _ts() -> str:
+    return datetime.now(_NY).strftime("%H:%M:%S")
+
+
+def _log(node: str, msg: str) -> None:
+    print(f"[{_ts()}] [{node}] {msg}", file=sys.stderr, flush=True)
 
 
 # ---------------------------------------------------------------------------
@@ -119,16 +129,19 @@ async def load_fixture(state: AgentState, config: RunnableConfig) -> dict:
 
     Expects config["configurable"]["store"] to be a DataStore instance.
     """
+    _log("load_fixture", "start")
     t0 = time.monotonic()
     store = config["configurable"]["store"]
     from matchday.data.asof import get_fixture
 
     fixture = get_fixture(store, state["fixture_id"])
+    elapsed = round(time.monotonic() - t0, 3)
+    _log("load_fixture", f"done in {elapsed}s")
     result = {
         "fixture": fixture.model_dump(mode="json"),
         "node_timings": dict(state.get("node_timings") or {}),
     }
-    result["node_timings"]["load_fixture"] = round(time.monotonic() - t0, 3)
+    result["node_timings"]["load_fixture"] = elapsed
     return result
 
 
@@ -139,6 +152,7 @@ async def load_fixture(state: AgentState, config: RunnableConfig) -> dict:
 
 async def plan(state: AgentState, config: RunnableConfig) -> dict:
     """LLM: generate 3–5 research angles for the fixture."""
+    _log("plan", "start (LLM call)")
     t0 = time.monotonic()
     llm = config["configurable"]["llm"]
     fixture = state["fixture"]
@@ -173,8 +187,10 @@ async def plan(state: AgentState, config: RunnableConfig) -> dict:
     else:
         angles = [a.model_dump() for a in parsed.angles[:5]]
 
+    elapsed = round(time.monotonic() - t0, 3)
+    _log("plan", f"done in {elapsed}s -- {len(angles)} angles")
     timings = dict(state.get("node_timings") or {})
-    timings["plan"] = round(time.monotonic() - t0, 3)
+    timings["plan"] = elapsed
     return {"angles": angles, "node_timings": timings}
 
 
@@ -185,6 +201,7 @@ async def plan(state: AgentState, config: RunnableConfig) -> dict:
 
 async def retrieve(state: AgentState, config: RunnableConfig) -> dict:
     """Call search_fn per angle, dedupe, cap at 40, assign F1..Fn labels."""
+    _log("retrieve", "start")
     t0 = time.monotonic()
     search_fn = config["configurable"]["search_fn"]
     fixture_id = state["fixture_id"]
@@ -207,8 +224,10 @@ async def retrieve(state: AgentState, config: RunnableConfig) -> dict:
     for i, f in enumerate(facts_ordered, start=1):
         label_map[f"F{i}"] = f["fact_id"]
 
+    elapsed = round(time.monotonic() - t0, 3)
+    _log("retrieve", f"done in {elapsed}s -- {len(facts_ordered)} facts, {len(label_map)} labels")
     timings = dict(state.get("node_timings") or {})
-    timings["retrieve"] = round(time.monotonic() - t0, 3)
+    timings["retrieve"] = elapsed
     return {
         "retrieved_facts": facts_ordered,
         "label_map": label_map,
@@ -227,6 +246,7 @@ async def draft(state: AgentState, config: RunnableConfig) -> dict:
     After drafting, map label refs (F1, F3...) back to full fact_ids.
     Unknown labels are kept as-is so the verifier can flag them later.
     """
+    _log("draft", "start (LLM call)")
     t0 = time.monotonic()
     llm = config["configurable"]["llm"]
     fixture = state["fixture"]
@@ -272,8 +292,10 @@ async def draft(state: AgentState, config: RunnableConfig) -> dict:
             "claims": claims,
         }
 
+    elapsed = round(time.monotonic() - t0, 3)
+    _log("draft", f"done in {elapsed}s -- {len(draft_dict.get('claims', []))} claims")
     timings = dict(state.get("node_timings") or {})
-    timings["draft"] = round(time.monotonic() - t0, 3)
+    timings["draft"] = elapsed
     return {"draft": draft_dict, "node_timings": timings}
 
 
@@ -284,11 +306,13 @@ async def draft(state: AgentState, config: RunnableConfig) -> dict:
 
 async def verify(state: AgentState, config: RunnableConfig) -> dict:
     """Passthrough: will be implemented in step 6."""
+    _log("verify", "passthrough")
     return {"verification": None}
 
 
 async def revise(state: AgentState, config: RunnableConfig) -> dict:
     """Passthrough: will be implemented in step 6."""
+    _log("revise", "passthrough")
     return {"revise_count": state.get("revise_count", 0) + 1}
 
 
@@ -297,7 +321,7 @@ async def human_review(state: AgentState, config: RunnableConfig) -> dict:
 
     For now, auto-approves when reached.
     """
-    # interrupt() will be called here in step 9; for now it's a no-op.
+    _log("human_review", "passthrough (auto-approve)")
     return {}
 
 
@@ -308,6 +332,7 @@ async def human_review(state: AgentState, config: RunnableConfig) -> dict:
 
 async def finalize(state: AgentState, config: RunnableConfig) -> dict:
     """Render Markdown notes and write the run log to runs/."""
+    _log("finalize", "start")
     t0 = time.monotonic()
 
     fixture = state.get("fixture") or {}
@@ -348,8 +373,10 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
 
     final_notes = "\n".join(lines)
 
+    elapsed = round(time.monotonic() - t0, 3)
+    _log("finalize", f"done in {elapsed}s")
     timings = dict(state.get("node_timings") or {})
-    timings["finalize"] = round(time.monotonic() - t0, 3)
+    timings["finalize"] = elapsed
 
     # Write run log
     from pathlib import Path

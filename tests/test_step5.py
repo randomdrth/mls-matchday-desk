@@ -407,6 +407,37 @@ def test_retrieved_facts_labeled(tmp_runs):
     assert label_map["F2"] == FAKE_FACT_2["fact_id"]
 
 
+def test_get_chat_model_reasoning_false_when_model_think_false():
+    """get_chat_model must pass reasoning=False when MODEL_THINK is False.
+
+    When MODEL_THINK=false (default), thinking/chain-of-thought must be
+    disabled (reasoning=False).  The bug was reasoning=not model_think which
+    set reasoning=True, enabling hundreds of hidden thinking tokens per call.
+    """
+    from unittest.mock import patch
+
+    from matchday.agent import llm as llm_module
+
+    captured = {}
+
+    class FakeChatOllama:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    with patch.object(llm_module, "ChatOllama", FakeChatOllama):
+        # Simulate MODEL_THINK=False (the default and the most common setting)
+        llm_module.settings.model_think = False
+        llm_module.get_chat_model("small")
+        assert captured.get("reasoning") is False, (
+            f"Expected reasoning=False when model_think=False, got {captured.get('reasoning')!r}"
+        )
+
+        # Sanity check: MODEL_THINK=True should give reasoning=True
+        llm_module.settings.model_think = True
+        llm_module.get_chat_model("small")
+        assert captured.get("reasoning") is True
+
+
 def test_runrecord_schema():
     """RunRecord validates correctly with all required fields."""
     record = RunRecord(

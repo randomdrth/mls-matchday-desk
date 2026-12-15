@@ -42,7 +42,7 @@ def get_chat_model(
             num_ctx=settings.num_ctx,
             temperature=0,
             seed=42,
-            reasoning=not settings.model_think,
+            reasoning=settings.model_think,
             base_url=settings.ollama_base_url,
         )
     if provider == "anthropic":
