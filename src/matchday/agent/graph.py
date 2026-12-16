@@ -136,6 +136,7 @@ async def run_notes(
     store=None,
     search_fn=None,
     runs_dir: Path | str = Path("runs"),
+    experiment: str | None = None,
 ) -> dict[str, Any]:
     """Run the notes-generation graph for one fixture.
 
@@ -199,6 +200,7 @@ async def run_notes(
             "runs_dir": Path(runs_dir),
             "think": settings.model_think,
             "num_ctx": settings.num_ctx,
+            "experiment": experiment,
         }
     }
 

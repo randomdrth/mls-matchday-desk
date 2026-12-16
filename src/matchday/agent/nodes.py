@@ -469,6 +469,7 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
         parse_failures=state.get("parse_failures", 0),
         claims=claims,
         verification=state.get("verification") or [],
+        experiment=config["configurable"].get("experiment"),
     )
     write_run(record, runs_dir)
 
