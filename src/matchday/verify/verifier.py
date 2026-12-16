@@ -149,6 +149,113 @@ def _is_fact_relevant(fact: dict, home_id: str, away_id: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# CONTEXT: qualifier group conflict detection
+# ---------------------------------------------------------------------------
+
+# Qualifier groups per SPEC 9.1.
+# Each group defines keywords to look for in claim text and in fact qualifiers.
+# A conflict is: claim text uses qualifier X from group G, AND the ONLY
+# cited facts that have a qualifier from group G use a different value Y.
+# (If no cited fact has any qualifier from group G, there is no conflict.)
+
+def _check_context_qualifiers(
+    claim_text: str,
+    cited_facts: list[dict],
+) -> tuple[bool, str]:
+    """Check qualifier group conflicts between claim text and fact qualifiers.
+
+    Groups (SPEC 9.1):
+      location:  {home, away, road}
+      window:    {last N, season, since YEAR}
+      outcome:   {unbeaten, winless}  (mutually exclusive streaks)
+      direction: {scored, conceded}
+
+    Returns (passed, reason). passed=True means no CONTEXT errors.
+    """
+    # Gather all qualifier strings from cited facts, lowercase
+    fact_quals: list[str] = []
+    for f in cited_facts:
+        for q in f.get("qualifiers", []):
+            fact_quals.append(q.lower())
+
+    if not fact_quals:
+        return True, ""
+
+    # ----- Location group: {home, away, road} -----
+    claim_home = bool(re.search(r"\bhome\b", claim_text, re.IGNORECASE))
+    claim_away = bool(re.search(r"\b(?:away|road)\b", claim_text, re.IGNORECASE))
+
+    if claim_home and not claim_away:
+        # At least one fact must have "home" qualifier; if only "away" is present, conflict
+        has_home_qual = any(re.search(r"\bhome\b", q) for q in fact_quals)
+        has_away_qual = any(re.search(r"\b(?:away|road)\b", q) for q in fact_quals)
+        if has_away_qual and not has_home_qual:
+            return False, "claim says 'home' but cited fact is for 'away'"
+
+    if claim_away and not claim_home:
+        has_home_qual = any(re.search(r"\bhome\b", q) for q in fact_quals)
+        has_away_qual = any(re.search(r"\b(?:away|road)\b", q) for q in fact_quals)
+        if has_home_qual and not has_away_qual:
+            return False, "claim says 'away' but cited fact is for 'home'"
+
+    # ----- Window group: {last N, season, since YEAR} -----
+    claim_last_n = bool(re.search(r"\blast\s+\d+\b", claim_text, re.IGNORECASE))
+    claim_season = bool(
+        re.search(r"\bthis\s+season\b", claim_text, re.IGNORECASE)
+        or re.search(r"\b\d{4}\s+season\b", claim_text, re.IGNORECASE)
+    )
+    claim_since = bool(re.search(r"\bsince\s+\d{4}\b", claim_text, re.IGNORECASE))
+
+    # NOTE: "last N" claims against season-qualified facts are intentionally NOT
+    # flagged here. Many fact types (PLAYER_SCORING, HOME_AWAY_RECORD) embed
+    # last-N data while using a season-level qualifier. Flagging that direction
+    # produces too many false positives. See MUTATIONS.md for the documented
+    # limitation.
+
+    if claim_season:
+        has_last_n_qual = any(re.search(r"\blast\s+\d+\b", q) for q in fact_quals)
+        has_season_qual = any(
+            re.search(r"\b\d{4}\s+season\b", q) or q == "regular season"
+            for q in fact_quals
+        )
+        # Only flag if ALL cited facts are last-N-scoped (none have a season qualifier)
+        if has_last_n_qual and not has_season_qual:
+            return False, "claim uses season window but cited fact is for 'last N'"
+
+    if claim_since:
+        has_last_n_qual = any(re.search(r"\blast\s+\d+\b", q) for q in fact_quals)
+        has_since_qual = any(re.search(r"\bsince\b", q) for q in fact_quals)
+        if has_last_n_qual and not has_since_qual:
+            return False, "claim uses 'since YEAR' scope but cited fact is for 'last N'"
+
+    # ----- Outcome group: {unbeaten, winless} -----
+    # These two are mutually exclusive run types.
+    claim_unbeaten = bool(re.search(r"\bunbeaten\b", claim_text, re.IGNORECASE))
+    claim_winless = bool(re.search(r"\bwinless\b", claim_text, re.IGNORECASE))
+
+    if claim_unbeaten:
+        if any("winless" in q for q in fact_quals):
+            return False, "claim says 'unbeaten' but cited fact is for a 'winless' run"
+    if claim_winless:
+        if any(q in ("winning streak", "unbeaten run") for q in fact_quals):
+            return False, "claim says 'winless' but cited fact is for a winning/unbeaten run"
+
+    # ----- Direction group: {scored, conceded} -----
+    # Applies when fact qualifiers explicitly distinguish direction (rare with current generators).
+    claim_scored = bool(re.search(r"\bscored\b", claim_text, re.IGNORECASE))
+    claim_conceded = bool(re.search(r"\bconceded\b", claim_text, re.IGNORECASE))
+
+    if claim_scored and not claim_conceded:
+        if any("conceded" in q and "scored" not in q for q in fact_quals):
+            return False, "claim says 'scored' but cited fact is for 'conceded'"
+    if claim_conceded and not claim_scored:
+        if any("scored" in q and "conceded" not in q for q in fact_quals):
+            return False, "claim says 'conceded' but cited fact is for 'scored'"
+
+    return True, ""
+
+
+# ---------------------------------------------------------------------------
 # NAME helpers
 # ---------------------------------------------------------------------------
 
@@ -320,6 +427,11 @@ def verify_claims(
             if ErrorType.CONTEXT not in error_types:
                 error_types.append(ErrorType.CONTEXT)
             ctx_reasons.append("sole-position claim but cited fact shows tied")
+        ctx_qual_ok, ctx_qual_reason = _check_context_qualifiers(text, cited_facts)
+        if not ctx_qual_ok:
+            if ErrorType.CONTEXT not in error_types:
+                error_types.append(ErrorType.CONTEXT)
+            ctx_reasons.append(ctx_qual_reason)
         reasons.extend(ctx_reasons)
 
         if error_types:

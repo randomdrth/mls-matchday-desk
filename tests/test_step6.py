@@ -419,6 +419,186 @@ def test_context_tied_for_first_pass():
 
 
 # ===========================================================================
+# CONTEXT — qualifier group: location {home, away, road}
+# ===========================================================================
+
+_FACT_HOME = {
+    "fact_id": "fx1:HOME_AWAY_RECORD:tA:homexxxx",
+    "fixture_id": "fx1",
+    "fact_type": "HOME_AWAY_RECORD",
+    "text": "Alpha FC is 5 wins, 1 draw, 1 loss at home.",
+    "values": {"wins": 5, "draws": 1, "losses": 1, "goals_for": 12, "goals_against": 5, "n": 7},
+    "display": {"wins": "5", "draws": "1", "losses": "1", "n": "7"},
+    "qualifiers": ["home", "2026 season", "regular season"],
+    "subjects": [{"kind": "team", "id": "tA", "name": "Alpha FC"}],
+    "salience": 0.7,
+}
+
+_FACT_AWAY = {
+    "fact_id": "fx1:HOME_AWAY_RECORD:tB:awayxxxx",
+    "fixture_id": "fx1",
+    "fact_type": "HOME_AWAY_RECORD",
+    "text": "Beta United is 2 wins, 2 draws, 3 losses away.",
+    "values": {"wins": 2, "draws": 2, "losses": 3, "goals_for": 7, "goals_against": 10, "n": 7},
+    "display": {"wins": "2", "draws": "2", "losses": "3", "n": "7"},
+    "qualifiers": ["away", "2026 season", "regular season"],
+    "subjects": [{"kind": "team", "id": "tB", "name": "Beta United"}],
+    "salience": 0.5,
+}
+
+
+def test_context_location_home_matches_home_fact_pass():
+    """Claim says 'home'; cited fact has 'home' qualifier — no CONTEXT error."""
+    results = verify_claims(
+        [_claim("c1", "Alpha FC is 5-1-1 at home this season.", [_FACT_HOME["fact_id"]])],
+        [_FACT_HOME, _FACT_AWAY],
+        _FIXTURE,
+    )
+    assert ErrorType.CONTEXT not in results[0].error_types
+
+
+def test_context_location_home_cites_away_fact_fail():
+    """Claim says 'home'; cited fact has ONLY 'away' qualifier — CONTEXT error."""
+    results = verify_claims(
+        [_claim("c1", "Alpha FC is 2-2-3 at home this season.", [_FACT_AWAY["fact_id"]])],
+        [_FACT_HOME, _FACT_AWAY],
+        _FIXTURE,
+    )
+    r = results[0]
+    assert r.status == VerifyStatus.FAILED
+    assert ErrorType.CONTEXT in r.error_types
+
+
+# ===========================================================================
+# CONTEXT — qualifier group: window {last N, season, since YEAR}
+# ===========================================================================
+
+
+def test_context_window_this_season_matches_season_fact_pass():
+    """Claim says 'this season'; cited fact has season qualifier — no CONTEXT error."""
+    results = verify_claims(
+        [_claim("c1", "Alpha FC has 21 points this season.", [_FACT_TIED["fact_id"]])],
+        _ALL_FACTS,
+        _FIXTURE,
+    )
+    assert ErrorType.CONTEXT not in results[0].error_types
+
+
+def test_context_window_this_season_cites_last5_fact_fail():
+    """Claim says 'this season'; ALL cited facts have ONLY 'last 5' qualifier — CONTEXT error."""
+    results = verify_claims(
+        [_claim("c1", "Alpha FC has 4 wins this season.", [_FACT_A["fact_id"]])],
+        _ALL_FACTS,
+        _FIXTURE,
+    )
+    r = results[0]
+    assert r.status == VerifyStatus.FAILED
+    assert ErrorType.CONTEXT in r.error_types
+
+
+# ===========================================================================
+# CONTEXT — qualifier group: outcome {unbeaten, winless}
+# ===========================================================================
+
+_FACT_UNBEATEN = {
+    "fact_id": "fx1:STREAK:tA:unbeatxx",
+    "fixture_id": "fx1",
+    "fact_type": "STREAK",
+    "text": "Alpha FC is on a 5-match unbeaten run.",
+    "values": {"streak_length": 5},
+    "display": {"streak_length": "5"},
+    "qualifiers": ["unbeaten run"],
+    "subjects": [{"kind": "team", "id": "tA", "name": "Alpha FC"}],
+    "salience": 0.75,
+}
+
+_FACT_WINLESS = {
+    "fact_id": "fx1:STREAK:tB:winlesxx",
+    "fixture_id": "fx1",
+    "fact_type": "STREAK",
+    "text": "Beta United is on a 4-match winless run.",
+    "values": {"streak_length": 4},
+    "display": {"streak_length": "4"},
+    "qualifiers": ["winless run"],
+    "subjects": [{"kind": "team", "id": "tB", "name": "Beta United"}],
+    "salience": 0.65,
+}
+
+
+def test_context_outcome_unbeaten_matches_unbeaten_fact_pass():
+    """Claim says 'unbeaten'; cited fact has 'unbeaten run' qualifier — no CONTEXT error."""
+    results = verify_claims(
+        [_claim("c1", "Alpha FC has gone unbeaten in 5 matches.", [_FACT_UNBEATEN["fact_id"]])],
+        [_FACT_UNBEATEN, _FACT_WINLESS],
+        _FIXTURE,
+    )
+    assert ErrorType.CONTEXT not in results[0].error_types
+
+
+def test_context_outcome_unbeaten_cites_winless_fact_fail():
+    """Claim says 'unbeaten'; cited fact has 'winless run' qualifier — CONTEXT error."""
+    results = verify_claims(
+        [_claim("c1", "Beta United has gone unbeaten in 4 matches.", [_FACT_WINLESS["fact_id"]])],
+        [_FACT_UNBEATEN, _FACT_WINLESS],
+        _FIXTURE,
+    )
+    r = results[0]
+    assert r.status == VerifyStatus.FAILED
+    assert ErrorType.CONTEXT in r.error_types
+
+
+# ===========================================================================
+# CONTEXT — qualifier group: direction {scored, conceded}
+# ===========================================================================
+
+_FACT_SCORED = {
+    "fact_id": "fx1:CUSTOM:tA:scoredxx",
+    "fixture_id": "fx1",
+    "fact_type": "SEASON_RANK",
+    "text": "Alpha FC has scored 20 goals.",
+    "values": {"n": 20},
+    "display": {"n": "20"},
+    "qualifiers": ["scored"],
+    "subjects": [{"kind": "team", "id": "tA", "name": "Alpha FC"}],
+    "salience": 0.5,
+}
+
+_FACT_CONCEDED = {
+    "fact_id": "fx1:CUSTOM:tA:concedxx",
+    "fixture_id": "fx1",
+    "fact_type": "SEASON_RANK",
+    "text": "Alpha FC has conceded 10 goals.",
+    "values": {"n": 10},
+    "display": {"n": "10"},
+    "qualifiers": ["conceded"],
+    "subjects": [{"kind": "team", "id": "tA", "name": "Alpha FC"}],
+    "salience": 0.5,
+}
+
+
+def test_context_direction_scored_matches_scored_fact_pass():
+    """Claim says 'scored'; cited fact has 'scored' qualifier — no CONTEXT error."""
+    results = verify_claims(
+        [_claim("c1", "Alpha FC has scored 20 goals.", [_FACT_SCORED["fact_id"]])],
+        [_FACT_SCORED, _FACT_CONCEDED],
+        _FIXTURE,
+    )
+    assert ErrorType.CONTEXT not in results[0].error_types
+
+
+def test_context_direction_scored_cites_conceded_fact_fail():
+    """Claim says 'scored' (only); cited fact has 'conceded' (not 'scored') qualifier — CONTEXT error."""
+    results = verify_claims(
+        [_claim("c1", "Alpha FC has scored 10 goals.", [_FACT_CONCEDED["fact_id"]])],
+        [_FACT_SCORED, _FACT_CONCEDED],
+        _FIXTURE,
+    )
+    r = results[0]
+    assert r.status == VerifyStatus.FAILED
+    assert ErrorType.CONTEXT in r.error_types
+
+
+# ===========================================================================
 # Regression tests from real runs
 # ===========================================================================
 
