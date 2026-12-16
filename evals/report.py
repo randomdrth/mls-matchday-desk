@@ -34,12 +34,15 @@ def _load_mutation() -> dict | None:
 def _mutation_table(data: dict) -> str:
     ops = data["operators"]
     bs = data["base_stats"]
+    det = data.get("determinism_check", {})
     lines: list[str] = []
     lines.append("## E3 Verifier mutation recall")
     lines.append("")
     lines.append(f"Base pool: {bs['verified_claims']} VERIFIED claims from "
                  f"{bs['total_runs']} runs ({bs['total_claims']} total claims).")
-    lines.append(f"False-flag rate: {data['false_flag_rate']:.1%}")
+    nd = det.get("nondeterministic_claims", 0)
+    nv = bs["verified_claims"]
+    lines.append(f"Determinism check: {nd} non-deterministic / {nv} verified.")
     lines.append("")
     lines.append(
         "| Operator | N | Caught | Recall | Typed recall | Notes |"

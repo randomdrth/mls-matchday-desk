@@ -49,9 +49,12 @@ from matchday.verify.extract import (  # noqa: E402
     _SPELLED_ORDINALS,
     _SPELLED_ORDINALS_RE,
     _SPELLED_RE,
+)
+from matchday.verify.verifier import (  # noqa: E402
+    _build_name_lexicon,
+    _fact_supported_numbers,
     _numbers_match,
 )
-from matchday.verify.verifier import _build_name_lexicon, _fact_supported_numbers
 
 
 def _number_spans(text: str) -> list[tuple[float, int, int]]:
@@ -124,18 +127,47 @@ def _replace_span(text: str, start: int, end: int, replacement: str) -> str:
 def mutate_NUMBER(
     claim: dict, cited_facts: list[dict]
 ) -> tuple[dict | None, bool]:
-    """Return (mutated_claim, collision) or (None, False) if not applicable."""
+    """Return (mutated_claim, collision) or (None, False) if not applicable.
+
+    Replacement is the nearest plausible wrong value not already in cited facts:
+    - integers: try N+1, N-1, N+2, N-2, ...
+    - decimals: try N+0.1, N-0.1, N+0.2, N-0.2, ...
+    collision=True if N+1 (or N+0.1) was already in the supported set.
+    """
     supported = _supported_set(cited_facts)
     spans = _number_spans(claim["text"])
 
     for val, start, end in spans:
         if not _numbers_match(val, supported):
             continue  # number not in cited facts, skip
-        # Found a supported number; compute replacement
-        r1 = round(val + 1000, 2)
-        collision = _numbers_match(r1, supported)
-        replacement = r1 if not collision else round(val * 7 + 100, 2)
-        new_text = _replace_span(claim["text"], start, end, _fmt_replacement(val, replacement))
+
+        # Determine step size based on whether value is integer or decimal
+        is_decimal = (val != int(val)) or ("." in claim["text"][start:end])
+        step = 0.1 if is_decimal else 1.0
+
+        # Try candidates: +step, -step, +2*step, -2*step, ...
+        replacement: float | None = None
+        collision = False
+        for mult in range(1, 20):
+            for sign in (+1, -1):
+                candidate = round(val + sign * mult * step, 2)
+                if candidate <= 0 and not is_decimal:
+                    continue  # skip non-positive integer replacements
+                in_facts = _numbers_match(candidate, supported)
+                if mult == 1 and sign == 1 and in_facts:
+                    collision = True  # first candidate (N+step) collided
+                if not in_facts:
+                    replacement = candidate
+                    break
+            if replacement is not None:
+                break
+
+        if replacement is None:
+            continue
+
+        new_text = _replace_span(
+            claim["text"], start, end, _fmt_replacement(val, replacement)
+        )
         mutated = dict(claim)
         mutated["text"] = new_text
         return mutated, collision
@@ -199,11 +231,19 @@ def mutate_NAME(
     return None
 
 
+# CONTEXT mutation patterns in priority order: (pattern, replacement)
+# Sub-types:
+#   1. since 2013 -> all-time  (absolute rule; always caught)
+#   2. tied for Nth -> leads MLS  (sole+tied rule; caught when fact says "tied")
+#   3. last 5 -> this season / this season -> last 5  (window; partially caught)
+#   4. home -> away / away -> home  (location; caught for HOME_AWAY_RECORD facts)
 _CONTEXT_PATTERNS: list[tuple[str, str]] = [
-    # (pattern, replacement) — in priority order
     (r"\bsince 2013\b", "all-time"),
+    (r"\btied for \w+\b", "leads MLS"),
     (r"\blast 5\b", "this season"),
     (r"\bthis season\b", "last 5"),
+    (r"\bat home\b", "away from home"),
+    (r"\baway from home\b", "at home"),
     (r"\bhome\b", "away"),
     (r"\baway\b", "home"),
 ]
@@ -536,19 +576,28 @@ def run_mutate_phase(store) -> None:
     all_base_claims: list[dict] = []  # for review CSVs
     base_run_ids: list[str] = [r["run_id"] for r in base_runs]
 
+    # Re-verify all claims at eval time with the current verifier.
+    # Do not use statuses stored in run logs: the verifier may have changed
+    # since the runs were recorded (e.g. CONTEXT qualifier groups were added).
+    print("[mutate] re-verifying all base claims with current verifier...")
     for run in base_runs:
-        for claim in run.get("claims", []):
-            vr = next(
-                (v for v in run.get("verification", []) if v["claim_id"] == claim["claim_id"]),
-                None,
-            )
-            status = vr["status"] if vr else "UNKNOWN"
-            reason = vr.get("reason", "") if vr else ""
+        claims = run.get("claims", [])
+        if not claims:
+            continue
+        fx_id = run["fixture_id"]
+        facts_by_id = get_facts(fx_id)
+        fixture = get_fixture_d(fx_id)
+        results = verify_claims(claims, list(facts_by_id.values()), fixture, store=store)
+        result_map = {r.claim_id: r for r in results}
+        for claim in claims:
+            r = result_map.get(claim["claim_id"])
+            status = r.status.value if r else "UNKNOWN"
+            reason = r.reason if r else ""
             all_base_claims.append(
                 {
                     "run_id": run["run_id"],
                     "model": run["model"],
-                    "fixture_id": run["fixture_id"],
+                    "fixture_id": fx_id,
                     "claim": claim,
                     "status": status,
                     "reason": reason,
@@ -667,7 +716,10 @@ def run_mutate_phase(store) -> None:
             "failed_claims": n_failed,
             "unsupported_claims": n_uns,
         },
-        "false_flag_rate": round(n_false_flags / n_verified, 4) if n_verified > 0 else 0.0,
+        "determinism_check": {
+            "nondeterministic_claims": n_false_flags,
+            "rate": round(n_false_flags / n_verified, 4) if n_verified > 0 else 0.0,
+        },
         "operators": summary,
     }
 
@@ -689,7 +741,8 @@ def run_mutate_phase(store) -> None:
             f"{op:<14} {s['n_applied']:>6} {s['caught']:>8} "
             f"{s['recall']:>7.1%} {s['typed_recall']:>11.1%}{col_note}"
         )
-    print(f"\nFalse-flag rate: {output['false_flag_rate']:.1%} ({n_false_flags}/{n_verified})")
+    det = output["determinism_check"]
+    print(f"\nDeterminism check: {det['nondeterministic_claims']} non-deterministic / {n_verified} verified ({det['rate']:.1%})")
 
 
 def _write_review_csvs(
