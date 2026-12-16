@@ -11,7 +11,7 @@ For each claim, given its cited facts and the fixture:
   NAME              : every team or player mentioned (lexicon from cache) is a
                         fixture entity or a subject of a cited fact
   CONTEXT           : (a) "all-time" always fails; (b) sole-position phrases
-                        ("MLS leaders", "leads MLS", "top of MLS") fail when any
+                        ("<league> leaders", "leads <league>", "top of <league>") fail when any
                         cited fact's display contains "tied"
 
 Statuses: VERIFIED, FAILED (with error_types and reason), UNSUPPORTED.
@@ -22,6 +22,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from matchday.config import settings
 from matchday.verify.extract import extract_claim_numbers, extract_dates, extract_numbers
 from matchday.verify.taxonomy import ClaimResult, ErrorType, VerifyStatus
 
@@ -29,10 +30,11 @@ from matchday.verify.taxonomy import ClaimResult, ErrorType, VerifyStatus
 # CONTEXT: sole-position patterns
 # ---------------------------------------------------------------------------
 
+_league = re.escape(settings.league_display_name)
 _SOLE_POSITION_RE = re.compile(
-    r"\bMLS\s+leaders?\b"
-    r"|\bleads\s+(?:the\s+)?MLS\b"
-    r"|\btop\s+of\s+(?:the\s+)?MLS\b",
+    rf"\b{_league}\s+leaders?\b"
+    rf"|\bleads\s+(?:the\s+)?{_league}\b"
+    rf"|\btop\s+of\s+(?:the\s+)?{_league}\b",
     re.IGNORECASE,
 )
 

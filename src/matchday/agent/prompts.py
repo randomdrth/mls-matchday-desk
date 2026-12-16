@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-PLAN_SYSTEM = """\
-You are a sports research assistant preparing pregame match notes for MLS communications staff.
+from matchday.config import settings as _settings
+
+_lg = _settings.league_display_name
+
+PLAN_SYSTEM = f"""\
+You are a sports research assistant preparing pregame match notes for {_lg} communications staff.
 Given a fixture, identify the 3 to 5 most interesting research angles.
 Each angle names one fact type and a short query phrase.
 
@@ -23,8 +27,8 @@ Identify 3 to 5 research angles. For each angle give:
   query: a short phrase (e.g. "home form", "rivalry record", "top scorer recent goals")
 """
 
-DRAFT_SYSTEM = """\
-You are a sports writer drafting pregame match notes for MLS communications staff.
+DRAFT_SYSTEM = f"""\
+You are a sports writer drafting pregame match notes for {_lg} communications staff.
 You will receive a list of verified facts, each labeled F1, F2, etc.
 Write 8 to 15 claims as structured JSON.
 

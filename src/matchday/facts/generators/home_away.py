@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import polars as pl
 
+from matchday.config import settings
 from matchday.data.asof import get_games_before
 from matchday.data.models import Fixture
 from matchday.data.store import DataStore
@@ -18,6 +19,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
     Home team: their home record. Away team: their away record.
     Regular-season games only. Returns [] if fewer than 3 qualifying games.
     """
+    _league = settings.league_display_name
     games_before = get_games_before(store, fixture.kickoff)
     reg = games_before.filter(
         (pl.col("knockout_game") == False) & (pl.col("season_name") == fixture.season_name)  # noqa: E712
@@ -41,7 +43,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
             f"{pluralize(losses, 'loss', 'losses')}"
         )
         text = (
-            f"{hname} is {record_text} at home in MLS regular-season play this season "
+            f"{hname} is {record_text} at home in {_league} regular-season play this season "
             f"({gf} goals scored, {ga} conceded in {n} matches)."
         )
         points = wins * 3 + draws
@@ -110,7 +112,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
             f"{pluralize(losses, 'loss', 'losses')}"
         )
         text = (
-            f"{aname} is {record_text} away from home in MLS regular-season play this season "
+            f"{aname} is {record_text} away from home in {_league} regular-season play this season "
             f"({gf} goals scored, {ga} conceded in {n} matches)."
         )
         points = wins * 3 + draws

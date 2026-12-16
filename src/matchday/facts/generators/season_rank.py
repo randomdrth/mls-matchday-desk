@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import polars as pl
 
+from matchday.config import settings
 from matchday.data.asof import get_games_before
 from matchday.data.models import Fixture
 from matchday.data.store import DataStore
@@ -71,6 +72,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
     if n_teams < 2:
         return []
 
+    _league = settings.league_display_name
     facts: list[Fact] = []
     middle = (n_teams + 1) / 2.0
     half_range = (n_teams - 1) / 2.0
@@ -94,7 +96,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
 
         rank_str = ordinal(pts_rank)
         text = (
-            f"{tname} is {tied_str}{rank_str} in MLS with {pts} points "
+            f"{tname} is {tied_str}{rank_str} in {_league} with {pts} points "
             f"({gf} goals scored, {ga} conceded) through {games_played} regular-season matches."
         )
 
@@ -127,7 +129,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
                 text=text,
                 values=values,
                 display=display,
-                qualifiers=[f"{fixture.season_name} season", "regular season", "MLS"],
+                qualifiers=[f"{fixture.season_name} season", "regular season", _league],
                 salience=round(salience, 4),
                 source=SourceRef(
                     table="games",

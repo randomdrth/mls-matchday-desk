@@ -18,8 +18,16 @@ _NY = zoneinfo.ZoneInfo("America/New_York")
 @app.command()
 def facts(fixture_id: str) -> None:
     """Compute and print storyline facts for a fixture, sorted by salience."""
-    store = DataStore.from_parquet(settings.data_dir)
-    fixture = get_fixture(store, fixture_id)
+    try:
+        store = DataStore.from_parquet(settings.data_dir)
+    except Exception as exc:
+        typer.echo(f"[error] failed to load data: {exc}", err=True)
+        raise typer.Exit(1)
+    try:
+        fixture = get_fixture(store, fixture_id)
+    except KeyError as exc:
+        typer.echo(f"[error] {exc}", err=True)
+        raise typer.Exit(1)
 
     # Fixture header with kickoff in America/New_York
     home_row = store.teams.filter(pl.col("team_id") == fixture.home_team_id)
@@ -99,7 +107,8 @@ def notes(
 @app.command()
 def review(run_id: str) -> None:
     """Resume a pending human-review interrupt for a run."""
-    typer.echo(f"review: run_id={run_id} (not implemented yet)")
+    typer.echo(f"[error] review: run_id={run_id} (not implemented yet)", err=True)
+    raise typer.Exit(1)
 
 
 @app.command()
