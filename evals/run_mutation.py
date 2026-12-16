@@ -2,18 +2,35 @@
 Mutation eval (E3): measures verifier recall by error type.
 
 Usage:
-  uv run python evals/run_mutation.py [--phase base|mutate|all] [--yes]
+  uv run python evals/run_mutation.py [--phase base|mutate|review|all] [--yes]
+    [--fixtures-file PATH] [--experiment NAME]
+    [--sample-n N] [--sample-seed S] [--out-suffix STR]
+    [--git-sha SHA]
 
 Phases:
-  base    Run 20 fixtures x 2 models = 40 notes jobs (experiment=mutation_base).
+  base    Run notes jobs and tag them with --experiment.
+          --fixtures-file   Path to fixtures JSON (default: evals/fixtures.json).
+                            Key "eval" is used; for heldout files key "heldout" is
+                            also accepted.
+          --experiment      Tag applied to each run record (default: mutation_base).
           Times the first 2 runs and reports projected total before continuing.
-  mutate  Load base runs, apply 7 mutation operators, re-verify, write results.
-  all     base then mutate (default).
+  mutate  Load base runs by experiment, apply 7 mutation operators, re-verify,
+          write mutation{out_suffix}.json.  Does NOT write review CSVs; run
+          --phase review for those.
+          --experiment      Filter runs by this tag (default: mutation_base).
+          --out-suffix      Appended to output file names (default: "").
+  review  Re-verify base runs and write review CSVs (no mutation operators).
+          --experiment      Filter runs by this tag (default: mutation_base).
+          --sample-n        VERIFIED claims to sample for review_sample CSV
+                            (default: 30).
+          --sample-seed     RNG seed for sampling (default: 42).
+          --out-suffix      Appended to output CSV file names (default: "").
+  all     base then mutate (uses defaults for each phase).
 
 Outputs:
-  evals/results/mutation.json
-  evals/results/review_flagged.csv
-  evals/results/review_sample.csv
+  evals/results/mutation{out_suffix}.json
+  evals/results/review_flagged{out_suffix}.csv
+  evals/results/review_sample{out_suffix}.csv
 """
 
 from __future__ import annotations
@@ -31,12 +48,12 @@ from random import Random
 from typing import Any
 
 REPO = Path(__file__).parent.parent
-FIXTURES_FILE = REPO / "evals" / "fixtures.json"
+_DEFAULT_FIXTURES_FILE = REPO / "evals" / "fixtures.json"
 RUNS_FILE = REPO / "runs" / "runs.jsonl"
 RESULTS_DIR = REPO / "evals" / "results"
 
-EXPERIMENT = "mutation_base"
-SEED = 42
+_DEFAULT_EXPERIMENT = "mutation_base"
+SEED = 42  # fixed seed for mutation operators
 
 
 # ---------------------------------------------------------------------------
@@ -373,7 +390,7 @@ def mutate_NUMBER_SWAP(
 
 
 # ---------------------------------------------------------------------------
-# Base phase: run 40 notes jobs
+# Base phase: run notes jobs
 # ---------------------------------------------------------------------------
 
 
@@ -396,6 +413,7 @@ async def _run_one(
     store,
     search_fn,
     runs_dir: Path,
+    experiment: str,
 ) -> tuple[str, float]:
     """Run one notes job. Returns (run_id, elapsed_seconds)."""
     from matchday.agent.graph import run_notes
@@ -408,7 +426,7 @@ async def _run_one(
         store=store,
         search_fn=search_fn,
         runs_dir=runs_dir,
-        experiment=EXPERIMENT,
+        experiment=experiment,
     )
     elapsed = time.monotonic() - t0
     run_id = result.get("run_id", "unknown")
@@ -417,7 +435,12 @@ async def _run_one(
     return run_id, elapsed
 
 
-def run_base_phase(fixtures: list[dict], yes_flag: bool, store) -> list[str]:
+def run_base_phase(
+    fixtures: list[dict],
+    yes_flag: bool,
+    store,
+    experiment: str = _DEFAULT_EXPERIMENT,
+) -> list[str]:
     """Run all base jobs. Returns list of run_ids."""
     runs_dir = REPO / "runs"
     runs_dir.mkdir(parents=True, exist_ok=True)
@@ -430,13 +453,18 @@ def run_base_phase(fixtures: list[dict], yes_flag: bool, store) -> list[str]:
 
     run_ids: list[str] = []
 
-    print(f"\n[base] {len(jobs)} jobs ({len(fixtures)} fixtures x {len(models)} models)")
+    print(
+        f"\n[base] {len(jobs)} jobs ({len(fixtures)} fixtures x {len(models)} models)"
+        f"  experiment={experiment!r}"
+    )
     print("[base] timing first 2 runs...")
 
     timing_runs: list[float] = []
     for i, (fixture_id, model) in enumerate(jobs):
         print(f"  [{i + 1}/{len(jobs)}] fixture={fixture_id} model={model}", end="", flush=True)
-        run_id, elapsed = asyncio.run(_run_one(fixture_id, model, store, search_fn, runs_dir))
+        run_id, elapsed = asyncio.run(
+            _run_one(fixture_id, model, store, search_fn, runs_dir, experiment)
+        )
         run_ids.append(run_id)
         timing_runs.append(elapsed)
         print(f" -> {elapsed:.1f}s (run_id={run_id})")
@@ -468,11 +496,14 @@ def run_base_phase(fixtures: list[dict], yes_flag: bool, store) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# Mutate phase
+# Shared: load and re-verify base runs
 # ---------------------------------------------------------------------------
 
 
-def _load_base_runs(git_sha: str | None = None) -> list[dict]:
+def _load_base_runs(
+    git_sha: str | None = None,
+    experiment: str = _DEFAULT_EXPERIMENT,
+) -> list[dict]:
     """Load base runs, filtered to dirty=False and a single git_sha.
 
     git_sha defaults to the current HEAD.  If no clean runs exist at that sha,
@@ -504,18 +535,18 @@ def _load_base_runs(git_sha: str | None = None) -> list[dict]:
             if not line.strip():
                 continue
             r = json.loads(line)
-            if r.get("experiment") == EXPERIMENT:
+            if r.get("experiment") == experiment:
                 all_runs.append(r)
 
     if not all_runs:
-        sys.exit(f"[error] no runs with experiment={EXPERIMENT!r} found in {RUNS_FILE}.")
+        sys.exit(f"[error] no runs with experiment={experiment!r} found in {RUNS_FILE}.")
 
     # Filter: dirty=False only
     n_before = len(all_runs)
     clean_runs = [r for r in all_runs if not r.get("dirty", True)]
     if len(clean_runs) < n_before:
         print(
-            f"[mutate] dropped {n_before - len(clean_runs)} dirty run(s) "
+            f"[load] dropped {n_before - len(clean_runs)} dirty run(s) "
             f"(dirty=True); {len(clean_runs)} clean runs remain"
         )
 
@@ -524,7 +555,7 @@ def _load_base_runs(git_sha: str | None = None) -> list[dict]:
     other_shas = {r.get("git_sha") for r in clean_runs if r.get("git_sha") != git_sha}
     if other_shas:
         print(
-            f"[mutate] dropped {len(clean_runs) - len(sha_runs)} run(s) from other "
+            f"[load] dropped {len(clean_runs) - len(sha_runs)} run(s) from other "
             f"sha(s) {sorted(other_shas)}; keeping sha={git_sha!r}"
         )
     if not sha_runs:
@@ -542,10 +573,14 @@ def _load_base_runs(git_sha: str | None = None) -> list[dict]:
     runs = list(seen.values())
     if len(runs) < len(sha_runs):
         print(
-            f"[mutate] deduplicated {len(sha_runs)} -> {len(runs)} runs "
+            f"[load] deduplicated {len(sha_runs)} -> {len(runs)} runs "
             f"(kept latest per model/fixture)"
         )
-    print(f"[mutate] loaded {len(runs)} base runs (sha={git_sha!r}) from {RUNS_FILE}")
+    print(
+        f"[load] loaded {len(runs)} base runs"
+        f"  experiment={experiment!r}  sha={git_sha!r}"
+        f"  from {RUNS_FILE}"
+    )
     return runs
 
 
@@ -568,6 +603,89 @@ def _get_fixture_dict(fixture_id: str, store) -> dict:
 
     fx = get_fixture(store, fixture_id)
     return fx.model_dump(mode="json")
+
+
+def _reverify_runs(
+    base_runs: list[dict],
+    store,
+) -> tuple[list[dict], list[dict], dict[str, dict]]:
+    """Re-verify all claims in base_runs with the current verifier.
+
+    Returns (all_base_claims, verified_claims, run_by_id).
+    all_base_claims entries: {run_id, model, fixture_id, claim, status, reason}
+    """
+    from matchday.verify.verifier import verify_claims
+
+    facts_cache: dict[str, dict[str, dict]] = {}
+    fixture_cache: dict[str, dict] = {}
+    _rebuild_fallback_count = 0
+
+    def get_facts_for_run(run: dict) -> dict[str, dict]:
+        nonlocal _rebuild_fallback_count
+        stored = run.get("retrieved_facts") or []
+        if stored:
+            return {f["fact_id"]: f for f in stored}
+        _rebuild_fallback_count += 1
+        fx_id = run["fixture_id"]
+        if fx_id not in facts_cache:
+            facts_cache[fx_id] = _rebuild_facts(fx_id, store)
+        return facts_cache[fx_id]
+
+    def get_fixture_d(fx_id: str) -> dict:
+        if fx_id not in fixture_cache:
+            fixture_cache[fx_id] = _get_fixture_dict(fx_id, store)
+        return fixture_cache[fx_id]
+
+    run_by_id = {r["run_id"]: r for r in base_runs}
+    all_base_claims: list[dict] = []
+
+    print("[verify] re-verifying all base claims with current verifier...")
+    for run in base_runs:
+        claims = run.get("claims", [])
+        if not claims:
+            continue
+        fx_id = run["fixture_id"]
+        facts_by_id = get_facts_for_run(run)
+        fixture = get_fixture_d(fx_id)
+        results = verify_claims(claims, list(facts_by_id.values()), fixture, store=store)
+        result_map = {r.claim_id: r for r in results}
+        for claim in claims:
+            r = result_map.get(claim["claim_id"])
+            status = r.status.value if r else "UNKNOWN"
+            reason = r.reason if r else ""
+            all_base_claims.append(
+                {
+                    "run_id": run["run_id"],
+                    "model": run["model"],
+                    "fixture_id": fx_id,
+                    "claim": claim,
+                    "status": status,
+                    "reason": reason,
+                }
+            )
+
+    if _rebuild_fallback_count:
+        print(
+            f"[verify] warning: {_rebuild_fallback_count} run(s) used _rebuild_facts "
+            f"fallback (run records predate retrieved_facts field)"
+        )
+
+    total_claims = len(all_base_claims)
+    n_verified = sum(1 for c in all_base_claims if c["status"] == "VERIFIED")
+    n_failed = sum(1 for c in all_base_claims if c["status"] == "FAILED")
+    n_uns = sum(1 for c in all_base_claims if c["status"] == "UNSUPPORTED")
+    print(
+        f"[verify] base pool: {total_claims} claims "
+        f"(verified={n_verified}, failed={n_failed}, unsupported={n_uns})"
+    )
+
+    verified_claims = [c for c in all_base_claims if c["status"] == "VERIFIED"]
+    return all_base_claims, verified_claims, run_by_id
+
+
+# ---------------------------------------------------------------------------
+# Mutate phase
+# ---------------------------------------------------------------------------
 
 
 def _apply_operator(
@@ -614,104 +732,54 @@ EXPECTED_ERROR: dict[str, str] = {
 }
 
 
-def run_mutate_phase(store, git_sha: str | None = None) -> None:
+def run_mutate_phase(
+    store,
+    git_sha: str | None = None,
+    experiment: str = _DEFAULT_EXPERIMENT,
+    out_suffix: str = "",
+) -> None:
     from matchday.verify.verifier import verify_claims
 
-    base_runs = _load_base_runs(git_sha)
+    base_runs = _load_base_runs(git_sha, experiment=experiment)
     if not base_runs:
-        sys.exit("[error] no base runs found with experiment=mutation_base")
+        sys.exit(f"[error] no base runs found with experiment={experiment!r}")
 
-    rng = Random(SEED)
+    all_base_claims, verified_claims, run_by_id = _reverify_runs(base_runs, store)
 
-    # Cache facts and fixtures per fixture_id.
-    # Prefer retrieved_facts stored in the run record (SPEC 18 rule 4).
-    # Fall back to _rebuild_facts only for old records that predate this field.
-    facts_cache: dict[str, dict[str, dict]] = {}
-    fixture_cache: dict[str, dict] = {}
-    _rebuild_fallback_count = 0
-
-    def get_facts_for_run(run: dict) -> dict[str, dict]:
-        """Return facts_by_id for this run, using stored facts when available."""
-        nonlocal _rebuild_fallback_count
-        stored = run.get("retrieved_facts") or []
-        if stored:
-            return {f["fact_id"]: f for f in stored}
-        # Fallback: rebuild from Parquet (non-deterministic across code changes)
-        _rebuild_fallback_count += 1
-        fx_id = run["fixture_id"]
-        if fx_id not in facts_cache:
-            facts_cache[fx_id] = _rebuild_facts(fx_id, store)
-        return facts_cache[fx_id]
-
-    def get_fixture_d(fx_id: str) -> dict:
-        if fx_id not in fixture_cache:
-            fixture_cache[fx_id] = _get_fixture_dict(fx_id, store)
-        return fixture_cache[fx_id]
-
-    # Collect base run stats
-    all_base_claims: list[dict] = []  # for review CSVs
-    base_run_ids: list[str] = [r["run_id"] for r in base_runs]
-
-    # Re-verify all claims at eval time with the current verifier.
-    # Do not use statuses stored in run logs: the verifier may have changed
-    # since the runs were recorded (e.g. CONTEXT qualifier groups were added).
-    print("[mutate] re-verifying all base claims with current verifier...")
-    for run in base_runs:
-        claims = run.get("claims", [])
-        if not claims:
-            continue
-        fx_id = run["fixture_id"]
-        facts_by_id = get_facts_for_run(run)
-        fixture = get_fixture_d(fx_id)
-        results = verify_claims(claims, list(facts_by_id.values()), fixture, store=store)
-        result_map = {r.claim_id: r for r in results}
-        for claim in claims:
-            r = result_map.get(claim["claim_id"])
-            status = r.status.value if r else "UNKNOWN"
-            reason = r.reason if r else ""
-            all_base_claims.append(
-                {
-                    "run_id": run["run_id"],
-                    "model": run["model"],
-                    "fixture_id": fx_id,
-                    "claim": claim,
-                    "status": status,
-                    "reason": reason,
-                }
-            )
-
-    total_claims = len(all_base_claims)
     n_verified = sum(1 for c in all_base_claims if c["status"] == "VERIFIED")
-    n_failed = sum(1 for c in all_base_claims if c["status"] == "FAILED")
-    n_uns = sum(1 for c in all_base_claims if c["status"] == "UNSUPPORTED")
-
-    print(
-        f"[mutate] base pool: {total_claims} claims "
-        f"(verified={n_verified}, failed={n_failed}, unsupported={n_uns})"
-    )
-
-    verified_claims = [c for c in all_base_claims if c["status"] == "VERIFIED"]
 
     # False-flag check: re-verify VERIFIED claims verbatim
     print("[mutate] false-flag check on verified claims...")
     n_false_flags = 0
-    # Build run lookup for false-flag check
-    run_by_id = {r["run_id"]: r for r in base_runs}
+    facts_cache_ff: dict[str, dict[str, dict]] = {}
+
+    def get_facts_ff(run_id: str, fx_id: str) -> dict[str, dict]:
+        run = run_by_id.get(run_id, {"fixture_id": fx_id})
+        stored = run.get("retrieved_facts") or []
+        if stored:
+            return {f["fact_id"]: f for f in stored}
+        if fx_id not in facts_cache_ff:
+            facts_cache_ff[fx_id] = _rebuild_facts(fx_id, store)
+        return facts_cache_ff[fx_id]
+
+    fixture_cache_ff: dict[str, dict] = {}
+
+    def get_fixture_ff(fx_id: str) -> dict:
+        if fx_id not in fixture_cache_ff:
+            fixture_cache_ff[fx_id] = _get_fixture_dict(fx_id, store)
+        return fixture_cache_ff[fx_id]
+
     for entry in verified_claims:
         claim = entry["claim"]
         fx_id = entry["fixture_id"]
-        run = run_by_id.get(entry["run_id"], {"fixture_id": fx_id})
-        facts_by_id = get_facts_for_run(run)
-        fixture = get_fixture_d(fx_id)
+        facts_by_id = get_facts_ff(entry["run_id"], fx_id)
+        fixture = get_fixture_ff(fx_id)
         results = verify_claims([claim], list(facts_by_id.values()), fixture, store=store)
         if results[0].status.value != "VERIFIED":
             n_false_flags += 1
-    if _rebuild_fallback_count:
-        print(
-            f"[mutate] warning: {_rebuild_fallback_count} run(s) used _rebuild_facts "
-            f"fallback (run records predate retrieved_facts field)"
-        )
     print(f"[mutate] false flags: {n_false_flags}/{n_verified}")
+
+    rng = Random(SEED)
 
     # Apply operators
     OPERATORS = ["NUMBER", "NAME", "CONTEXT", "CITATION", "UNSUPPORTED", "TEAM_SWAP", "NUMBER_SWAP"]
@@ -728,6 +796,23 @@ def run_mutate_phase(store, git_sha: str | None = None) -> None:
 
     rng.seed(SEED)  # re-seed for reproducibility
 
+    facts_cache_op: dict[str, dict[str, dict]] = {}
+    fixture_cache_op: dict[str, dict] = {}
+
+    def get_facts_op(run_id: str, fx_id: str) -> dict[str, dict]:
+        run = run_by_id.get(run_id, {"fixture_id": fx_id})
+        stored = run.get("retrieved_facts") or []
+        if stored:
+            return {f["fact_id"]: f for f in stored}
+        if fx_id not in facts_cache_op:
+            facts_cache_op[fx_id] = _rebuild_facts(fx_id, store)
+        return facts_cache_op[fx_id]
+
+    def get_fixture_op(fx_id: str) -> dict:
+        if fx_id not in fixture_cache_op:
+            fixture_cache_op[fx_id] = _get_fixture_dict(fx_id, store)
+        return fixture_cache_op[fx_id]
+
     print(
         f"[mutate] applying {len(OPERATORS)} operators to {len(verified_claims)} verified claims..."
     )
@@ -737,9 +822,8 @@ def run_mutate_phase(store, git_sha: str | None = None) -> None:
         for entry in verified_claims:
             claim = entry["claim"]
             fx_id = entry["fixture_id"]
-            run = run_by_id.get(entry["run_id"], {"fixture_id": fx_id})
-            facts_by_id = get_facts_for_run(run)
-            fixture = get_fixture_d(fx_id)
+            facts_by_id = get_facts_op(entry["run_id"], fx_id)
+            fixture = get_fixture_op(fx_id)
             cited = [facts_by_id[fid] for fid in claim.get("fact_ids", []) if fid in facts_by_id]
 
             mutated, meta = _apply_operator(op, claim, cited, fixture, store, rng)
@@ -747,6 +831,8 @@ def run_mutate_phase(store, git_sha: str | None = None) -> None:
                 continue
 
             # Re-verify mutated claim
+            from matchday.verify.verifier import verify_claims
+
             results = verify_claims([mutated], list(facts_by_id.values()), fixture, store=store)
             result = results[0]
             caught = result.status.value != "VERIFIED"
@@ -776,11 +862,18 @@ def run_mutate_phase(store, git_sha: str | None = None) -> None:
             count += 1
 
         n = op_results[op]["n_applied"]
-        caught = op_results[op]["caught"]
-        recall = caught / n if n > 0 else 0.0
-        print(f"  {op}: n={n} caught={caught} recall={recall:.1%}")
+        caught_n = op_results[op]["caught"]
+        recall = caught_n / n if n > 0 else 0.0
+        print(f"  {op}: n={n} caught={caught_n} recall={recall:.1%}")
 
     # Build summary
+    bs = {
+        "total_runs": len(base_runs),
+        "total_claims": len(all_base_claims),
+        "verified_claims": n_verified,
+        "failed_claims": sum(1 for c in all_base_claims if c["status"] == "FAILED"),
+        "unsupported_claims": sum(1 for c in all_base_claims if c["status"] == "UNSUPPORTED"),
+    }
     summary: dict[str, Any] = {}
     for op in OPERATORS:
         r = op_results[op]
@@ -797,16 +890,10 @@ def run_mutate_phase(store, git_sha: str | None = None) -> None:
 
     output = {
         "generated_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
-        "experiment": EXPERIMENT,
+        "experiment": experiment,
         "seed": SEED,
-        "base_run_ids": base_run_ids,
-        "base_stats": {
-            "total_runs": len(base_runs),
-            "total_claims": total_claims,
-            "verified_claims": n_verified,
-            "failed_claims": n_failed,
-            "unsupported_claims": n_uns,
-        },
+        "base_run_ids": [r["run_id"] for r in base_runs],
+        "base_stats": bs,
         "determinism_check": {
             "nondeterministic_claims": n_false_flags,
             "rate": round(n_false_flags / n_verified, 4) if n_verified > 0 else 0.0,
@@ -815,11 +902,9 @@ def run_mutate_phase(store, git_sha: str | None = None) -> None:
     }
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    mutation_path = RESULTS_DIR / "mutation.json"
+    mutation_path = RESULTS_DIR / f"mutation{out_suffix}.json"
     mutation_path.write_text(json.dumps(output, indent=2))
     print(f"\n[mutate] wrote {mutation_path}")
-
-    _write_review_csvs(all_base_claims, verified_claims, store, run_by_id)
 
     # Print mutation table
     print("\n--- Mutation recall table ---")
@@ -838,13 +923,21 @@ def run_mutate_phase(store, git_sha: str | None = None) -> None:
     print(f"\nDeterminism check: {nd} non-deterministic / {n_verified} verified ({rate:.1%})")
 
 
+# ---------------------------------------------------------------------------
+# Review phase: write review CSVs only (no mutation operators)
+# ---------------------------------------------------------------------------
+
+
 def _write_review_csvs(
     all_base_claims: list[dict],
     verified_claims: list[dict],
     store,
     run_by_id: dict[str, dict] | None = None,
+    sample_n: int = 30,
+    sample_seed: int = SEED,
+    out_suffix: str = "",
 ) -> None:
-    """Write review_flagged.csv and review_sample.csv."""
+    """Write review_flagged{out_suffix}.csv and review_sample{out_suffix}.csv."""
     facts_cache: dict[str, dict[str, dict]] = {}
 
     def get_facts_for_entry(entry: dict) -> dict[str, dict]:
@@ -881,7 +974,7 @@ def _write_review_csvs(
 
     # Flagged: all FAILED or UNSUPPORTED
     flagged = [c for c in all_base_claims if c["status"] in ("FAILED", "UNSUPPORTED")]
-    flagged_path = RESULTS_DIR / "review_flagged.csv"
+    flagged_path = RESULTS_DIR / f"review_flagged{out_suffix}.csv"
     with flagged_path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=COLS)
         writer.writeheader()
@@ -902,11 +995,11 @@ def _write_review_csvs(
             )
     print(f"[review] wrote {flagged_path} ({len(flagged)} rows)")
 
-    # Sample: 30 random VERIFIED claims, seed 42
-    rng_sample = Random(SEED)
-    sample_size = min(30, len(verified_claims))
+    # Sample: N random VERIFIED claims
+    rng_sample = Random(sample_seed)
+    sample_size = min(sample_n, len(verified_claims))
     sampled = rng_sample.sample(verified_claims, sample_size)
-    sample_path = RESULTS_DIR / "review_sample.csv"
+    sample_path = RESULTS_DIR / f"review_sample{out_suffix}.csv"
     with sample_path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=COLS)
         writer.writeheader()
@@ -928,23 +1021,102 @@ def _write_review_csvs(
     print(f"[review] wrote {sample_path} ({sample_size} rows)")
 
 
+def run_review_phase(
+    store,
+    git_sha: str | None = None,
+    experiment: str = _DEFAULT_EXPERIMENT,
+    sample_n: int = 30,
+    sample_seed: int = SEED,
+    out_suffix: str = "",
+) -> None:
+    """Re-verify base runs and write review CSVs (no mutation operators)."""
+    base_runs = _load_base_runs(git_sha, experiment=experiment)
+    if not base_runs:
+        sys.exit(f"[error] no base runs found with experiment={experiment!r}")
+
+    all_base_claims, verified_claims, run_by_id = _reverify_runs(base_runs, store)
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    _write_review_csvs(
+        all_base_claims,
+        verified_claims,
+        store,
+        run_by_id,
+        sample_n=sample_n,
+        sample_seed=sample_seed,
+        out_suffix=out_suffix,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+
+
+def _load_fixtures(fixtures_file: Path) -> list[dict]:
+    """Load fixture list from a JSON file.
+
+    Accepts files with keys "eval", "heldout", or any other single key.
+    For files with multiple keys, "eval" takes precedence, then "heldout".
+    """
+    data = json.loads(fixtures_file.read_text())
+    for key in ("eval", "heldout"):
+        if key in data:
+            return data[key]
+    # Fall back to the first key's value if it's a list
+    for v in data.values():
+        if isinstance(v, list):
+            return v
+    sys.exit(f"[error] no fixture list found in {fixtures_file}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Mutation eval (E3)")
     parser.add_argument(
         "--phase",
-        choices=["base", "mutate", "all"],
+        choices=["base", "mutate", "review", "all"],
         default="all",
         help="Which phase to run (default: all)",
     )
     parser.add_argument(
         "--yes",
         action="store_true",
-        help="Skip confirmation after timing runs",
+        help="Skip confirmation after timing runs (base phase)",
+    )
+    parser.add_argument(
+        "--fixtures-file",
+        default=None,
+        metavar="PATH",
+        help=(f"Path to fixtures JSON file (base phase only). Default: {_DEFAULT_FIXTURES_FILE}"),
+    )
+    parser.add_argument(
+        "--experiment",
+        default=_DEFAULT_EXPERIMENT,
+        metavar="NAME",
+        help=(
+            "Experiment tag for base runs / filter for mutate+review"
+            f" (default: {_DEFAULT_EXPERIMENT!r})"
+        ),
+    )
+    parser.add_argument(
+        "--sample-n",
+        type=int,
+        default=30,
+        metavar="N",
+        help="Number of VERIFIED claims to sample for review_sample CSV (review phase, default: 30)",  # noqa: E501
+    )
+    parser.add_argument(
+        "--sample-seed",
+        type=int,
+        default=SEED,
+        metavar="S",
+        help=f"RNG seed for review CSV sampling (review phase, default: {SEED})",
+    )
+    parser.add_argument(
+        "--out-suffix",
+        default="",
+        metavar="STR",
+        help="Suffix appended to output file names, e.g. '_heldout' (default: '')",
     )
     parser.add_argument(
         "--git-sha",
@@ -952,7 +1124,7 @@ def main() -> None:
         metavar="SHA",
         help=(
             "Only use base runs from this git sha (default: current HEAD). "
-            "Useful when re-running the mutate phase after a code change."
+            "Useful when re-running the mutate/review phase after a code change."
         ),
     )
     args = parser.parse_args()
@@ -960,13 +1132,29 @@ def main() -> None:
     from matchday.data.store import DataStore
 
     store = DataStore.from_parquet(REPO / "data")
-    fixtures = json.loads(FIXTURES_FILE.read_text())["eval"]
 
     if args.phase in ("base", "all"):
-        run_base_phase(fixtures, args.yes, store)
+        fixtures_file = Path(args.fixtures_file) if args.fixtures_file else _DEFAULT_FIXTURES_FILE
+        fixtures = _load_fixtures(fixtures_file)
+        run_base_phase(fixtures, args.yes, store, experiment=args.experiment)
 
     if args.phase in ("mutate", "all"):
-        run_mutate_phase(store, git_sha=args.git_sha)
+        run_mutate_phase(
+            store,
+            git_sha=args.git_sha,
+            experiment=args.experiment,
+            out_suffix=args.out_suffix,
+        )
+
+    if args.phase == "review":
+        run_review_phase(
+            store,
+            git_sha=args.git_sha,
+            experiment=args.experiment,
+            sample_n=args.sample_n,
+            sample_seed=args.sample_seed,
+            out_suffix=args.out_suffix,
+        )
 
 
 if __name__ == "__main__":
