@@ -56,6 +56,7 @@ class RunRecord(BaseModel):
     parse_failures: int
     claims: list[dict[str, Any]]  # NotesDraft claims serialized
     verification: list[dict[str, Any]] = []  # ClaimResult serialized
+    retrieved_facts: list[dict[str, Any]] = []  # all facts shown to the agent (SPEC 18 rule 4)
     experiment: str | None = None  # e.g. "mutation_base"
 
 

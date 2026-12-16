@@ -158,6 +158,7 @@ def _is_fact_relevant(fact: dict, home_id: str, away_id: str) -> bool:
 # cited facts that have a qualifier from group G use a different value Y.
 # (If no cited fact has any qualifier from group G, there is no conflict.)
 
+
 def _check_context_qualifiers(
     claim_text: str,
     cited_facts: list[dict],
@@ -206,38 +207,43 @@ def _check_context_qualifiers(
     )
     claim_since = bool(re.search(r"\bsince\s+\d{4}\b", claim_text, re.IGNORECASE))
 
-    # NOTE: "last N" claims against season-qualified facts are intentionally NOT
-    # flagged here. Many fact types (PLAYER_SCORING, HOME_AWAY_RECORD) embed
-    # last-N data while using a season-level qualifier. Flagging that direction
-    # produces too many false positives. See MUTATIONS.md for the documented
-    # limitation.
+    # Window group: only flag pure-season or pure-since claims against last-N facts.
+    # "last 5 matches this season" combines both qualifiers and is NOT a conflict.
 
-    if claim_season:
+    if claim_season and not claim_last_n:
         has_last_n_qual = any(re.search(r"\blast\s+\d+\b", q) for q in fact_quals)
         has_season_qual = any(
-            re.search(r"\b\d{4}\s+season\b", q) or q == "regular season"
-            for q in fact_quals
+            re.search(r"\b\d{4}\s+season\b", q) or q == "regular season" for q in fact_quals
         )
         # Only flag if ALL cited facts are last-N-scoped (none have a season qualifier)
         if has_last_n_qual and not has_season_qual:
             return False, "claim uses season window but cited fact is for 'last N'"
 
-    if claim_since:
+    if claim_since and not claim_last_n:
         has_last_n_qual = any(re.search(r"\blast\s+\d+\b", q) for q in fact_quals)
         has_since_qual = any(re.search(r"\bsince\b", q) for q in fact_quals)
         if has_last_n_qual and not has_since_qual:
             return False, "claim uses 'since YEAR' scope but cited fact is for 'last N'"
 
     # ----- Outcome group: {unbeaten, winless} -----
-    # These two are mutually exclusive run types.
+    # Flag only when no cited fact supports the claimed outcome type.
+    # A team can be simultaneously unbeaten and winless (all draws), so the
+    # presence of a "winless run" fact does NOT contradict "unbeaten" when
+    # there is also an "unbeaten run" fact.  Subject-scoping is NOT applied
+    # here; see evals/MUTATIONS.md for the documented limitation.
     claim_unbeaten = bool(re.search(r"\bunbeaten\b", claim_text, re.IGNORECASE))
     claim_winless = bool(re.search(r"\bwinless\b", claim_text, re.IGNORECASE))
 
     if claim_unbeaten:
-        if any("winless" in q for q in fact_quals):
+        has_unbeaten_support = any(q in ("unbeaten run", "winning streak") for q in fact_quals)
+        if any("winless" in q for q in fact_quals) and not has_unbeaten_support:
             return False, "claim says 'unbeaten' but cited fact is for a 'winless' run"
     if claim_winless:
-        if any(q in ("winning streak", "unbeaten run") for q in fact_quals):
+        has_winless_support = any("winless" in q for q in fact_quals)
+        if (
+            any(q in ("winning streak", "unbeaten run") for q in fact_quals)
+            and not has_winless_support
+        ):
             return False, "claim says 'winless' but cited fact is for a winning/unbeaten run"
 
     # ----- Direction group: {scored, conceded} -----
@@ -265,7 +271,12 @@ def _normalize(s: str) -> str:
 
 
 def _build_name_lexicon(store) -> list[tuple[str, str, str]]:
-    """Return [(name, kind, entity_id)] for all teams and players in the cache."""
+    """Return [(name, kind, entity_id)] for all teams and players in the cache.
+
+    Entries where the same normalized name maps to more than one entity_id
+    are removed: they are ambiguous short names (e.g. "New York" matches
+    both NYCFC and RBNY) and would produce false NAME flags.
+    """
     if store is None:
         return []
     entries: list[tuple[str, str, str]] = []
@@ -294,6 +305,16 @@ def _build_name_lexicon(store) -> list[tuple[str, str, str]]:
         if name and len(name) >= 4:
             entries.append((name, "player", row["player_id"]))
 
+    # Remove entries where the normalized name is shared by >1 entity_id.
+    # (e.g. "New York" is team_short_name for both NYCFC and RBNY.)
+    norm_to_ids: dict[str, set[str]] = {}
+    for name, kind, eid in entries:
+        key = _normalize(name)
+        norm_to_ids.setdefault(key, set()).add(eid)
+    entries = [
+        (name, kind, eid) for name, kind, eid in entries if len(norm_to_ids[_normalize(name)]) == 1
+    ]
+
     return entries
 
 
@@ -303,7 +324,13 @@ def _check_names(
     fixture: dict,
     store,
 ) -> tuple[bool, str]:
-    """Return (passed, reason). passed=True means no NAME errors."""
+    """Return (passed, reason). passed=True means no NAME errors.
+
+    Uses a greedy longest-match scan: lexicon entries are tried longest-first;
+    once a span is matched, shorter entries cannot fire at overlapping positions.
+    This prevents "New York City FC" being consumed as a fixture-team match and
+    then "New York" re-firing on the same span.
+    """
     lexicon = _build_name_lexicon(store)
     if not lexicon:
         return True, ""
@@ -316,29 +343,34 @@ def _check_names(
         for s in f.get("subjects", []):
             cited_subject_ids.add(s.get("id", ""))
 
+    # Sort lexicon longest-name-first for greedy matching
+    lexicon_sorted = sorted(lexicon, key=lambda x: -len(x[0]))
+
+    # Track character positions already consumed by a valid match
+    consumed: set[int] = set()
     invalid: list[str] = []
-    for name, kind, eid in lexicon:
+
+    for name, kind, eid in lexicon_sorted:
         if len(name) < 2:
             continue
         pattern = re.compile(r"\b" + re.escape(name) + r"\b", re.IGNORECASE)
-        if not pattern.search(claim_text):
-            continue
-        # Found this name in the claim — is it a valid entity?
-        if kind == "team" and eid in fixture_team_ids:
-            continue
-        if eid in cited_subject_ids:
-            continue
-        invalid.append(name)
+        for m in pattern.finditer(claim_text):
+            span = set(range(m.start(), m.end()))
+            if span & consumed:
+                continue  # overlaps an already-consumed span; skip
+            # Determine whether this match is valid
+            is_valid = (kind == "team" and eid in fixture_team_ids) or (eid in cited_subject_ids)
+            if is_valid:
+                consumed.update(span)
+            else:
+                invalid.append(name)
+                consumed.update(span)  # consume even invalid matches to prevent re-fire
 
     if invalid:
-        # Deduplicate by longest match (shorter aliases may overlap longer names)
-        invalid_deduped = []
-        for name in sorted(set(invalid), key=len, reverse=True):
-            covered = any(name.lower() in other.lower() for other in invalid_deduped)
-            if not covered:
-                invalid_deduped.append(name)
-        if invalid_deduped:
-            return False, f"names not tied to fixture: {invalid_deduped[:3]}"
+        return (
+            False,
+            f"names not tied to fixture: {sorted(set(invalid), key=len, reverse=True)[:3]}",
+        )
     return True, ""
 
 

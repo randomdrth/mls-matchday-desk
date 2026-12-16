@@ -77,6 +77,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
                 "season_goals": str(season_goals),
                 "last5_goals": str(last5_goals),
                 "last5_apps": str(last5_apps),
+                "season_year": str(fixture.season_name),
             }
 
             facts.append(

@@ -124,9 +124,7 @@ def _replace_span(text: str, start: int, end: int, replacement: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def mutate_NUMBER(
-    claim: dict, cited_facts: list[dict]
-) -> tuple[dict | None, bool]:
+def mutate_NUMBER(claim: dict, cited_facts: list[dict]) -> tuple[dict | None, bool]:
     """Return (mutated_claim, collision) or (None, False) if not applicable.
 
     Replacement is the nearest plausible wrong value not already in cited facts:
@@ -165,9 +163,7 @@ def mutate_NUMBER(
         if replacement is None:
             continue
 
-        new_text = _replace_span(
-            claim["text"], start, end, _fmt_replacement(val, replacement)
-        )
+        new_text = _replace_span(claim["text"], start, end, _fmt_replacement(val, replacement))
         mutated = dict(claim)
         mutated["text"] = new_text
         return mutated, collision
@@ -209,7 +205,10 @@ def mutate_NAME(
         candidates = [
             (n, k, e)
             for n, k, e in lexicon
-            if k == kind and e not in fixture_team_ids and e not in cited_subject_ids and len(n) >= 2
+            if k == kind
+            and e not in fixture_team_ids
+            and e not in cited_subject_ids
+            and len(n) >= 2
         ]
         # Dedupe by entity id, prefer the full name
         seen_eids: set[str] = set()
@@ -306,8 +305,12 @@ def mutate_TEAM_SWAP(
 
     text = claim["text"]
     # Check that both teams appear
-    home_found = any(re.search(r"\b" + re.escape(n) + r"\b", text, re.IGNORECASE) for n in home_names)
-    away_found = any(re.search(r"\b" + re.escape(n) + r"\b", text, re.IGNORECASE) for n in away_names)
+    home_found = any(
+        re.search(r"\b" + re.escape(n) + r"\b", text, re.IGNORECASE) for n in home_names
+    )
+    away_found = any(
+        re.search(r"\b" + re.escape(n) + r"\b", text, re.IGNORECASE) for n in away_names
+    )
     if not home_found or not away_found:
         return None
 
@@ -317,9 +320,13 @@ def mutate_TEAM_SWAP(
 
     new_text = text
     for n in home_names:
-        new_text = re.sub(r"\b" + re.escape(n) + r"\b", PLACEHOLDER_H, new_text, flags=re.IGNORECASE)
+        new_text = re.sub(
+            r"\b" + re.escape(n) + r"\b", PLACEHOLDER_H, new_text, flags=re.IGNORECASE
+        )
     for n in away_names:
-        new_text = re.sub(r"\b" + re.escape(n) + r"\b", PLACEHOLDER_A, new_text, flags=re.IGNORECASE)
+        new_text = re.sub(
+            r"\b" + re.escape(n) + r"\b", PLACEHOLDER_A, new_text, flags=re.IGNORECASE
+        )
 
     # Replace placeholders with the other team's primary name
     primary_home = home_names[0]
@@ -419,11 +426,7 @@ def run_base_phase(fixtures: list[dict], yes_flag: bool, store) -> list[str]:
     models = ["small", "large"]
 
     # Build job list: (fixture_id, model)
-    jobs: list[tuple[str, str]] = [
-        (fx["game_id"], model)
-        for fx in fixtures
-        for model in models
-    ]
+    jobs: list[tuple[str, str]] = [(fx["game_id"], model) for fx in fixtures for model in models]
 
     run_ids: list[str] = []
 
@@ -469,14 +472,32 @@ def run_base_phase(fixtures: list[dict], yes_flag: bool, store) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def _load_base_runs() -> list[dict]:
-    """Load base runs, keeping only the LATEST run per (model, fixture_id) pair.
+def _load_base_runs(git_sha: str | None = None) -> list[dict]:
+    """Load base runs, filtered to dirty=False and a single git_sha.
 
-    If the base phase was accidentally run twice, this deduplicates to one
-    canonical run per cell so counts match the intended 2 models x N fixtures.
+    git_sha defaults to the current HEAD.  If no clean runs exist at that sha,
+    the function exits with a clear error.  Pass --git-sha <sha> to override.
+
+    After sha/dirty filtering, deduplicates to one run per (model, fixture_id).
     """
     if not RUNS_FILE.exists():
         sys.exit(f"[error] {RUNS_FILE} not found. Run phase=base first.")
+
+    # Resolve target sha
+    if git_sha is None:
+        try:
+            import subprocess
+
+            result = subprocess.run(
+                ["git", "rev-parse", "--short", "HEAD"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            git_sha = result.stdout.strip() or "unknown"
+        except Exception:
+            git_sha = "unknown"
+
     all_runs: list[dict] = []
     with RUNS_FILE.open() as f:
         for line in f:
@@ -486,19 +507,45 @@ def _load_base_runs() -> list[dict]:
             if r.get("experiment") == EXPERIMENT:
                 all_runs.append(r)
 
+    if not all_runs:
+        sys.exit(f"[error] no runs with experiment={EXPERIMENT!r} found in {RUNS_FILE}.")
+
+    # Filter: dirty=False only
+    n_before = len(all_runs)
+    clean_runs = [r for r in all_runs if not r.get("dirty", True)]
+    if len(clean_runs) < n_before:
+        print(
+            f"[mutate] dropped {n_before - len(clean_runs)} dirty run(s) "
+            f"(dirty=True); {len(clean_runs)} clean runs remain"
+        )
+
+    # Filter: target git_sha only
+    sha_runs = [r for r in clean_runs if r.get("git_sha") == git_sha]
+    other_shas = {r.get("git_sha") for r in clean_runs if r.get("git_sha") != git_sha}
+    if other_shas:
+        print(
+            f"[mutate] dropped {len(clean_runs) - len(sha_runs)} run(s) from other "
+            f"sha(s) {sorted(other_shas)}; keeping sha={git_sha!r}"
+        )
+    if not sha_runs:
+        sys.exit(
+            f"[error] no clean runs at git_sha={git_sha!r}. "
+            f"Re-run base phase on a clean commit, or pass --git-sha <sha>."
+        )
+
     # Deduplicate: keep latest run per (model, fixture_id)
     seen: dict[tuple[str, str], dict] = {}
-    for r in all_runs:
+    for r in sha_runs:
         key = (r["model"], r["fixture_id"])
         if key not in seen or r["created_at"] > seen[key]["created_at"]:
             seen[key] = r
     runs = list(seen.values())
-    if len(runs) < len(all_runs):
+    if len(runs) < len(sha_runs):
         print(
-            f"[mutate] deduplicated {len(all_runs)} -> {len(runs)} runs "
+            f"[mutate] deduplicated {len(sha_runs)} -> {len(runs)} runs "
             f"(kept latest per model/fixture)"
         )
-    print(f"[mutate] loaded {len(runs)} base runs from {RUNS_FILE}")
+    print(f"[mutate] loaded {len(runs)} base runs (sha={git_sha!r}) from {RUNS_FILE}")
     return runs
 
 
@@ -567,20 +614,31 @@ EXPECTED_ERROR: dict[str, str] = {
 }
 
 
-def run_mutate_phase(store) -> None:
+def run_mutate_phase(store, git_sha: str | None = None) -> None:
     from matchday.verify.verifier import verify_claims
 
-    base_runs = _load_base_runs()
+    base_runs = _load_base_runs(git_sha)
     if not base_runs:
         sys.exit("[error] no base runs found with experiment=mutation_base")
 
     rng = Random(SEED)
 
-    # Cache facts and fixtures per fixture_id
+    # Cache facts and fixtures per fixture_id.
+    # Prefer retrieved_facts stored in the run record (SPEC 18 rule 4).
+    # Fall back to _rebuild_facts only for old records that predate this field.
     facts_cache: dict[str, dict[str, dict]] = {}
     fixture_cache: dict[str, dict] = {}
+    _rebuild_fallback_count = 0
 
-    def get_facts(fx_id: str) -> dict[str, dict]:
+    def get_facts_for_run(run: dict) -> dict[str, dict]:
+        """Return facts_by_id for this run, using stored facts when available."""
+        nonlocal _rebuild_fallback_count
+        stored = run.get("retrieved_facts") or []
+        if stored:
+            return {f["fact_id"]: f for f in stored}
+        # Fallback: rebuild from Parquet (non-deterministic across code changes)
+        _rebuild_fallback_count += 1
+        fx_id = run["fixture_id"]
         if fx_id not in facts_cache:
             facts_cache[fx_id] = _rebuild_facts(fx_id, store)
         return facts_cache[fx_id]
@@ -603,7 +661,7 @@ def run_mutate_phase(store) -> None:
         if not claims:
             continue
         fx_id = run["fixture_id"]
-        facts_by_id = get_facts(fx_id)
+        facts_by_id = get_facts_for_run(run)
         fixture = get_fixture_d(fx_id)
         results = verify_claims(claims, list(facts_by_id.values()), fixture, store=store)
         result_map = {r.claim_id: r for r in results}
@@ -637,37 +695,50 @@ def run_mutate_phase(store) -> None:
     # False-flag check: re-verify VERIFIED claims verbatim
     print("[mutate] false-flag check on verified claims...")
     n_false_flags = 0
+    # Build run lookup for false-flag check
+    run_by_id = {r["run_id"]: r for r in base_runs}
     for entry in verified_claims:
         claim = entry["claim"]
         fx_id = entry["fixture_id"]
-        facts_by_id = get_facts(fx_id)
+        run = run_by_id.get(entry["run_id"], {"fixture_id": fx_id})
+        facts_by_id = get_facts_for_run(run)
         fixture = get_fixture_d(fx_id)
-        cited = [facts_by_id[fid] for fid in claim.get("fact_ids", []) if fid in facts_by_id]
         results = verify_claims([claim], list(facts_by_id.values()), fixture, store=store)
         if results[0].status.value != "VERIFIED":
             n_false_flags += 1
+    if _rebuild_fallback_count:
+        print(
+            f"[mutate] warning: {_rebuild_fallback_count} run(s) used _rebuild_facts "
+            f"fallback (run records predate retrieved_facts field)"
+        )
     print(f"[mutate] false flags: {n_false_flags}/{n_verified}")
 
     # Apply operators
     OPERATORS = ["NUMBER", "NAME", "CONTEXT", "CITATION", "UNSUPPORTED", "TEAM_SWAP", "NUMBER_SWAP"]
-    op_results: dict[str, dict[str, Any]] = {op: {
-        "n_applied": 0,
-        "caught": 0,
-        "caught_typed": 0,
-        "n_collisions": 0,
-        "mutations": [],
-    } for op in OPERATORS}
+    op_results: dict[str, dict[str, Any]] = {
+        op: {
+            "n_applied": 0,
+            "caught": 0,
+            "caught_typed": 0,
+            "n_collisions": 0,
+            "mutations": [],
+        }
+        for op in OPERATORS
+    }
 
     rng.seed(SEED)  # re-seed for reproducibility
 
-    print(f"[mutate] applying {len(OPERATORS)} operators to {len(verified_claims)} verified claims...")
+    print(
+        f"[mutate] applying {len(OPERATORS)} operators to {len(verified_claims)} verified claims..."
+    )
     for op in OPERATORS:
         expected_err = EXPECTED_ERROR[op]
         count = 0
         for entry in verified_claims:
             claim = entry["claim"]
             fx_id = entry["fixture_id"]
-            facts_by_id = get_facts(fx_id)
+            run = run_by_id.get(entry["run_id"], {"fixture_id": fx_id})
+            facts_by_id = get_facts_for_run(run)
             fixture = get_fixture_d(fx_id)
             cited = [facts_by_id[fid] for fid in claim.get("fact_ids", []) if fid in facts_by_id]
 
@@ -689,17 +760,19 @@ def run_mutate_phase(store) -> None:
             if meta.get("collision"):
                 op_results[op]["n_collisions"] += 1
 
-            op_results[op]["mutations"].append({
-                "fixture_id": fx_id,
-                "run_id": entry["run_id"],
-                "model": entry["model"],
-                "original_text": claim["text"],
-                "mutated_text": mutated["text"],
-                "caught": caught,
-                "caught_typed": caught_typed,
-                "error_types": list(result.error_types),
-                "reason": result.reason,
-            })
+            op_results[op]["mutations"].append(
+                {
+                    "fixture_id": fx_id,
+                    "run_id": entry["run_id"],
+                    "model": entry["model"],
+                    "original_text": claim["text"],
+                    "mutated_text": mutated["text"],
+                    "caught": caught,
+                    "caught_typed": caught_typed,
+                    "error_types": list(result.error_types),
+                    "reason": result.reason,
+                }
+            )
             count += 1
 
         n = op_results[op]["n_applied"]
@@ -746,7 +819,7 @@ def run_mutate_phase(store) -> None:
     mutation_path.write_text(json.dumps(output, indent=2))
     print(f"\n[mutate] wrote {mutation_path}")
 
-    _write_review_csvs(all_base_claims, verified_claims, store)
+    _write_review_csvs(all_base_claims, verified_claims, store, run_by_id)
 
     # Print mutation table
     print("\n--- Mutation recall table ---")
@@ -760,33 +833,51 @@ def run_mutate_phase(store) -> None:
             f"{s['recall']:>7.1%} {s['typed_recall']:>11.1%}{col_note}"
         )
     det = output["determinism_check"]
-    print(f"\nDeterminism check: {det['nondeterministic_claims']} non-deterministic / {n_verified} verified ({det['rate']:.1%})")
+    nd = det["nondeterministic_claims"]
+    rate = det["rate"]
+    print(f"\nDeterminism check: {nd} non-deterministic / {n_verified} verified ({rate:.1%})")
 
 
 def _write_review_csvs(
     all_base_claims: list[dict],
     verified_claims: list[dict],
     store,
+    run_by_id: dict[str, dict] | None = None,
 ) -> None:
     """Write review_flagged.csv and review_sample.csv."""
     facts_cache: dict[str, dict[str, dict]] = {}
 
-    def get_facts(fx_id: str) -> dict[str, dict]:
+    def get_facts_for_entry(entry: dict) -> dict[str, dict]:
+        """Use stored facts from run record when available; rebuild otherwise."""
+        run_id = entry.get("run_id", "")
+        run = (run_by_id or {}).get(run_id)
+        if run:
+            stored = run.get("retrieved_facts") or []
+            if stored:
+                return {f["fact_id"]: f for f in stored}
+        fx_id = entry["fixture_id"]
         if fx_id not in facts_cache:
             facts_cache[fx_id] = _rebuild_facts(fx_id, store)
         return facts_cache[fx_id]
 
-    def cited_texts(claim: dict, fx_id: str) -> str:
-        facts_by_id = get_facts(fx_id)
+    def cited_texts(claim: dict, entry: dict) -> str:
+        facts_by_id = get_facts_for_entry(entry)
         texts = [
-            facts_by_id[fid]["text"]
-            for fid in claim.get("fact_ids", [])
-            if fid in facts_by_id
+            facts_by_id[fid]["text"] for fid in claim.get("fact_ids", []) if fid in facts_by_id
         ]
         return " | ".join(texts)
 
-    COLS = ["run_id", "model", "fixture_id", "claim_id", "claim_text",
-            "cited_fact_texts", "verifier_status", "reasons", "human_label"]
+    COLS = [
+        "run_id",
+        "model",
+        "fixture_id",
+        "claim_id",
+        "claim_text",
+        "cited_fact_texts",
+        "verifier_status",
+        "reasons",
+        "human_label",
+    ]
 
     # Flagged: all FAILED or UNSUPPORTED
     flagged = [c for c in all_base_claims if c["status"] in ("FAILED", "UNSUPPORTED")]
@@ -796,17 +887,19 @@ def _write_review_csvs(
         writer.writeheader()
         for entry in flagged:
             claim = entry["claim"]
-            writer.writerow({
-                "run_id": entry["run_id"],
-                "model": entry["model"],
-                "fixture_id": entry["fixture_id"],
-                "claim_id": claim["claim_id"],
-                "claim_text": claim["text"],
-                "cited_fact_texts": cited_texts(claim, entry["fixture_id"]),
-                "verifier_status": entry["status"],
-                "reasons": entry["reason"],
-                "human_label": "",
-            })
+            writer.writerow(
+                {
+                    "run_id": entry["run_id"],
+                    "model": entry["model"],
+                    "fixture_id": entry["fixture_id"],
+                    "claim_id": claim["claim_id"],
+                    "claim_text": claim["text"],
+                    "cited_fact_texts": cited_texts(claim, entry),
+                    "verifier_status": entry["status"],
+                    "reasons": entry["reason"],
+                    "human_label": "",
+                }
+            )
     print(f"[review] wrote {flagged_path} ({len(flagged)} rows)")
 
     # Sample: 30 random VERIFIED claims, seed 42
@@ -819,17 +912,19 @@ def _write_review_csvs(
         writer.writeheader()
         for entry in sampled:
             claim = entry["claim"]
-            writer.writerow({
-                "run_id": entry["run_id"],
-                "model": entry["model"],
-                "fixture_id": entry["fixture_id"],
-                "claim_id": claim["claim_id"],
-                "claim_text": claim["text"],
-                "cited_fact_texts": cited_texts(claim, entry["fixture_id"]),
-                "verifier_status": entry["status"],
-                "reasons": entry["reason"],
-                "human_label": "",
-            })
+            writer.writerow(
+                {
+                    "run_id": entry["run_id"],
+                    "model": entry["model"],
+                    "fixture_id": entry["fixture_id"],
+                    "claim_id": claim["claim_id"],
+                    "claim_text": claim["text"],
+                    "cited_fact_texts": cited_texts(claim, entry),
+                    "verifier_status": entry["status"],
+                    "reasons": entry["reason"],
+                    "human_label": "",
+                }
+            )
     print(f"[review] wrote {sample_path} ({sample_size} rows)")
 
 
@@ -851,9 +946,17 @@ def main() -> None:
         action="store_true",
         help="Skip confirmation after timing runs",
     )
+    parser.add_argument(
+        "--git-sha",
+        default=None,
+        metavar="SHA",
+        help=(
+            "Only use base runs from this git sha (default: current HEAD). "
+            "Useful when re-running the mutate phase after a code change."
+        ),
+    )
     args = parser.parse_args()
 
-    from matchday.config import settings
     from matchday.data.store import DataStore
 
     store = DataStore.from_parquet(REPO / "data")
@@ -863,7 +966,7 @@ def main() -> None:
         run_base_phase(fixtures, args.yes, store)
 
     if args.phase in ("mutate", "all"):
-        run_mutate_phase(store)
+        run_mutate_phase(store, git_sha=args.git_sha)
 
 
 if __name__ == "__main__":

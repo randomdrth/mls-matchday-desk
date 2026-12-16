@@ -19,9 +19,9 @@ REPORT_PATH = RESULTS_DIR / "REPORT.md"
 OPERATORS = ["NUMBER", "NAME", "CONTEXT", "CITATION", "UNSUPPORTED", "TEAM_SWAP", "NUMBER_SWAP"]
 
 NOTES = {
-    "CONTEXT": "50% recall because only some sub-types fire (all-time, sole+tied, home/away, partial window); TEAM_SWAP sub-type rarely caught",
-    "TEAM_SWAP": "both swapped names are fixture teams; NAME check allows both; documented limitation",
-    "NUMBER_SWAP": "both numbers remain in cited facts; set-membership check passes; documented limitation",
+    "CONTEXT": "50% recall because only some sub-types fire (all-time, sole+tied, home/away, partial window); TEAM_SWAP sub-type rarely caught",  # noqa: E501
+    "TEAM_SWAP": "both swapped names are fixture teams; NAME check allows both; documented limitation",  # noqa: E501
+    "NUMBER_SWAP": "both numbers remain in cited facts; set-membership check passes; documented limitation",  # noqa: E501
 }
 
 
@@ -39,15 +39,15 @@ def _mutation_table(data: dict) -> str:
     lines: list[str] = []
     lines.append("## E3 Verifier mutation recall")
     lines.append("")
-    lines.append(f"Base pool: {bs['verified_claims']} VERIFIED claims from "
-                 f"{bs['total_runs']} runs ({bs['total_claims']} total claims).")
+    lines.append(
+        f"Base pool: {bs['verified_claims']} VERIFIED claims from "
+        f"{bs['total_runs']} runs ({bs['total_claims']} total claims)."
+    )
     nd = det.get("nondeterministic_claims", 0)
     nv = bs["verified_claims"]
     lines.append(f"Determinism check: {nd} non-deterministic / {nv} verified.")
     lines.append("")
-    lines.append(
-        "| Operator | N | Caught | Recall | Typed recall | Notes |"
-    )
+    lines.append("| Operator | N | Caught | Recall | Typed recall | Notes |")
     lines.append("|---|---|---|---|---|---|")
     for op in OPERATORS:
         s = ops.get(op, {})
@@ -60,22 +60,22 @@ def _mutation_table(data: dict) -> str:
             nc = s.get("n_collisions", 0)
             if nc:
                 note = f"{nc} first-replacement collisions"
-        lines.append(
-            f"| {op} | {n} | {caught} | {recall:.1%} | {typed:.1%} | {note} |"
-        )
+        lines.append(f"| {op} | {n} | {caught} | {recall:.1%} | {typed:.1%} | {note} |")
     return "\n".join(lines)
 
 
 def _e4_placeholder() -> str:
-    return "\n".join([
-        "## E4 Model experiment (2x2)",
-        "",
-        "*(Not yet run. Will be populated in step 10.)*",
-        "",
-        "| Model | Loop | Error rate | Verified claims/note |"
-        " Parse failures | Latency/note | Tokens/note |",
-        "|---|---|---|---|---|---|---|",
-    ])
+    return "\n".join(
+        [
+            "## E4 Model experiment (2x2)",
+            "",
+            "*(Not yet run. Will be populated in step 10.)*",
+            "",
+            "| Model | Loop | Error rate | Verified claims/note |"
+            " Parse failures | Latency/note | Tokens/note |",
+            "|---|---|---|---|---|---|---|",
+        ]
+    )
 
 
 def build_report() -> str:

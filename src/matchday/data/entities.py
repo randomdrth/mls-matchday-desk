@@ -13,7 +13,7 @@ from matchday.data.store import DataStore
 TEAM_ALIASES: dict[str, str] = {
     "galaxy": "LA Galaxy",
     "lafc": "Los Angeles FC",
-    "united": "Atlanta United FC",  # ATL is the only "United" in current MLS
+    # "united" removed: D.C. United and Minnesota United FC also contain "united"
     "atl united": "Atlanta United FC",
     "five stripes": "Atlanta United FC",
     "nycfc": "New York City FC",

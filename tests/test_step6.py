@@ -587,7 +587,7 @@ def test_context_direction_scored_matches_scored_fact_pass():
 
 
 def test_context_direction_scored_cites_conceded_fact_fail():
-    """Claim says 'scored' (only); cited fact has 'conceded' (not 'scored') qualifier — CONTEXT error."""
+    """Claim says 'scored' (only); cited fact has 'conceded' (not 'scored') qualifier — CONTEXT error."""  # noqa: E501
     results = verify_claims(
         [_claim("c1", "Alpha FC has scored 10 goals.", [_FACT_CONCEDED["fact_id"]])],
         [_FACT_SCORED, _FACT_CONCEDED],

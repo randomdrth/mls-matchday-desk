@@ -161,11 +161,35 @@ limitation of set-based number verification and is reported honestly.
 - `typed_recall`: caught_typed / n_applied
 - `n_collisions` (NUMBER only): see above
 
+## Known limitations (CONTEXT outcome group)
+
+The CONTEXT outcome check (unbeaten vs winless) uses support-based logic: it
+flags only when no cited fact supports the claimed outcome type.  It does NOT
+scope the check to cited facts about the same subject as the outcome term.
+
+Example that passes (correctly): "Alpha FC is on a 4-game unbeaten run despite
+their winless streak." — both facts are about Alpha FC; "unbeaten run" fact
+provides support, so no flag.
+
+Example that passes (over-permissively): "Alpha FC is on a 4-game unbeaten run
+while Beta United has gone 4 matches without a win." — the unbeaten fact is
+about Alpha FC and the winless fact is about Beta United; both are cited. The
+check sees an "unbeaten run" qualifier and allows the "unbeaten" term to pass,
+even though a claim asserting Beta United is unbeaten while only an Alpha FC
+unbeaten fact is cited would be wrong. This is an acknowledged limitation.
+
+The xfail regression test in `tests/test_verifier_v2.py`
+(`test_context_outcome_xfail_cross_subject`) documents this exact case.
+
 ## Determinism check
 
 The same VERIFIED base claims are re-verified verbatim (no mutations) at eval
 time. If any re-verify as FAILED or UNSUPPORTED, that indicates non-determinism
 in the verifier. Expected: 0 non-determistic claims.
+
+The report also prints how many runs used the `_rebuild_facts` fallback (run
+records that predate the `retrieved_facts` field). The expected count is 0 for
+runs recorded with verifier v2 or later.
 
 This is not a precision measurement. Precision (how many VERIFIED claims are
 genuinely correct) is measured by human labeling of evals/results/review_sample.csv.

@@ -63,6 +63,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
             "goals_for": str(gf),
             "goals_against": str(ga),
             "n": str(n),
+            "season_year": str(fixture.season_name),
         }
 
         facts.append(
@@ -131,6 +132,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
             "goals_for": str(gf),
             "goals_against": str(ga),
             "n": str(n),
+            "season_year": str(fixture.season_name),
         }
 
         facts.append(

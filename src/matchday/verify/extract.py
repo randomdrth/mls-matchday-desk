@@ -86,6 +86,36 @@ _SPELLED_ORDINALS_RE = re.compile(
     re.IGNORECASE,
 )
 
+# ---------------------------------------------------------------------------
+# English nominal-number table (SPEC 18 rule 3)
+# ---------------------------------------------------------------------------
+# Number words used as nouns or adjectives — not as quantities.
+# Each entry is (regex_pattern, description).  The regex matches the WORD
+# only (not the whole phrase), so only the word is blanked when scrubbing.
+# Applied in extract_claim_numbers() before spelled-number extraction.
+#
+# Pattern convention: a zero-width lookahead anchors the nominal context;
+# only the number-word token itself is consumed by the match.
+_NOMINAL_NUMBER_PATTERNS_EN: list[tuple[str, str]] = [
+    # "two sides / two teams / two clubs / two legs" — collective noun phrase
+    (r"\btwo\b(?=\s+(?:sides?|teams?|clubs?|legs?))", "collective noun"),
+    # "first N matches/games/appearances" — ordinal-adjective before a count
+    (r"\bfirst\b(?=\s+\d)", "ordinal-adjective before a count"),
+]
+
+
+def _scrub_nominal_numbers(text: str) -> str:
+    """Replace nominal number words with spaces before spelled-number extraction.
+
+    Only the matched number word is replaced, preserving surrounding text
+    so that other numbers in the same phrase (e.g. 'first 8 matches' -> ' 8 matches')
+    are still extracted correctly.
+    """
+    for pattern, _ in _NOMINAL_NUMBER_PATTERNS_EN:
+        text = re.sub(pattern, " ", text, flags=re.IGNORECASE)
+    return text
+
+
 # Date pattern: "October 18, 2025" or "April 22, 2026"
 _MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
 _DATE_RE = re.compile(
@@ -131,9 +161,33 @@ def extract_claim_numbers(text: str) -> set[float]:
     (fact generators use 'first meeting' in HEAD_TO_HEAD text where 'first'
     is nominal, not a numeric rank, so ordinal extraction would produce
     false positives against fact values).
+
+    Nominal number words listed in _NOMINAL_NUMBER_PATTERNS_EN are excluded
+    before spelled-number extraction so that "two sides" does not yield 2.0
+    and "first 8 matches" does not yield 1.0.
     """
-    nums = extract_numbers(text)
-    for m in _SPELLED_ORDINALS_RE.finditer(text):
+    # Regex-based numbers are not affected by nominal scrubbing.
+    nums: set[float] = set()
+    for m in _MASTER_RE.finditer(text):
+        gd = m.groupdict()
+        if gd["signed"] is not None:
+            nums.add(float(gd["signed"]))
+        elif gd["percent"] is not None:
+            nums.add(float(gd["percent"]))
+        elif gd["ordinal"] is not None:
+            nums.add(float(gd["ordinal"]))
+        elif gd["record"] is not None:
+            nums.add(float(gd["record"]))
+        elif gd["decimal"] is not None:
+            nums.add(float(gd["decimal"]))
+        elif gd["integer"] is not None:
+            nums.add(float(gd["integer"]))
+
+    # Scrub nominal contexts before extracting spelled numbers/ordinals.
+    scrubbed = _scrub_nominal_numbers(text)
+    for m in _SPELLED_RE.finditer(scrubbed):
+        nums.add(float(_SPELLED[m.group(1).lower()]))
+    for m in _SPELLED_ORDINALS_RE.finditer(scrubbed):
         nums.add(float(_SPELLED_ORDINALS[m.group(1).lower()]))
     return nums
 
