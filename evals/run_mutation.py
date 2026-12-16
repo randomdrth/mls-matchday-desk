@@ -470,16 +470,34 @@ def run_base_phase(fixtures: list[dict], yes_flag: bool, store) -> list[str]:
 
 
 def _load_base_runs() -> list[dict]:
+    """Load base runs, keeping only the LATEST run per (model, fixture_id) pair.
+
+    If the base phase was accidentally run twice, this deduplicates to one
+    canonical run per cell so counts match the intended 2 models x N fixtures.
+    """
     if not RUNS_FILE.exists():
         sys.exit(f"[error] {RUNS_FILE} not found. Run phase=base first.")
-    runs = []
+    all_runs: list[dict] = []
     with RUNS_FILE.open() as f:
         for line in f:
             if not line.strip():
                 continue
             r = json.loads(line)
             if r.get("experiment") == EXPERIMENT:
-                runs.append(r)
+                all_runs.append(r)
+
+    # Deduplicate: keep latest run per (model, fixture_id)
+    seen: dict[tuple[str, str], dict] = {}
+    for r in all_runs:
+        key = (r["model"], r["fixture_id"])
+        if key not in seen or r["created_at"] > seen[key]["created_at"]:
+            seen[key] = r
+    runs = list(seen.values())
+    if len(runs) < len(all_runs):
+        print(
+            f"[mutate] deduplicated {len(all_runs)} -> {len(runs)} runs "
+            f"(kept latest per model/fixture)"
+        )
     print(f"[mutate] loaded {len(runs)} base runs from {RUNS_FILE}")
     return runs
 

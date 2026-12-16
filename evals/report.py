@@ -19,7 +19,8 @@ REPORT_PATH = RESULTS_DIR / "REPORT.md"
 OPERATORS = ["NUMBER", "NAME", "CONTEXT", "CITATION", "UNSUPPORTED", "TEAM_SWAP", "NUMBER_SWAP"]
 
 NOTES = {
-    "CONTEXT": "sub-types 2-4 (home/away, last 5/season) are not caught; documented limitation",
+    "CONTEXT": "50% recall because only some sub-types fire (all-time, sole+tied, home/away, partial window); TEAM_SWAP sub-type rarely caught",
+    "TEAM_SWAP": "both swapped names are fixture teams; NAME check allows both; documented limitation",
     "NUMBER_SWAP": "both numbers remain in cited facts; set-membership check passes; documented limitation",
 }
 
