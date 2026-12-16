@@ -90,3 +90,8 @@ Keep this list current when commands change.
 ## When stuck
 - If a step takes much longer than planned, stop and report with options from the cut list in SPEC.md 4.4.
 - If data needed by a fact type is missing, follow the decision rule in SPEC.md 5.3 and note it in `docs/DATA_NOTES.md`.
+
+## Building for the roadmap
+- Read docs/ROADMAP.md for the long-term direction and follow the design rules in SPEC.md section 18 in every step.
+- Do not build roadmap features unless the user asks.
+- If a step's design would make a roadmap item harder later, say so in your plan and propose the cheaper design.

@@ -399,6 +399,7 @@ Each step ends with tests passing and one commit. **CHECKPOINT** means stop and 
 | 10 | E4 experiment + E2 Q&A + E5 attribution + report | `REPORT.md` generated. Start long runs early; they can run overnight. **CHECKPOINT** |
 | 11 | FastAPI + review page + feedback table | end-to-end review in browser |
 | 12 | README + demo script | README matches results exactly. **CHECKPOINT** |
+| 13 | Static demo site: export run records to static HTML (pick a fixture, claims colored by verification status, click a claim to see its cited facts, eval tables), published with GitHub Pages and linked from the README | site loads in a private browser window. **CHECKPOINT** |
 
 Runtime estimate for E4: 20 fixtures x 4 conditions = 80 runs. Measure the first few and extrapolate before launching all of them.
 
@@ -434,3 +435,14 @@ Runtime estimate for E4: 20 fixtures x 4 conditions = 80 runs. Measure the first
 - Report negative or mixed results plainly.
 - Do not say "production-ready" or "novel." Say "measured," "local-first," "verified against the data."
 - Do not describe MLS internal workflows as fact.
+
+## 18. Building for the roadmap
+
+docs/ROADMAP.md holds the long-term direction: number-safe generation, live matchday mode, verified Spanish notes, a second league, salience learned from editor feedback. Do not build roadmap features until asked. Do design the core so they can be added without rewrites:
+
+1. **Stable fact value keys.** Each fact type's `values` keys are documented in one registry and never renamed. Number-safe generation will reference them as slots, e.g. `{F3.wins}`.
+2. **League as configuration.** The league code (`mls`) and display name ("MLS") come from config, not string literals in generators, the verifier or prompts. A second league should need config plus a cache run, not code changes.
+3. **Language-specific text in one place.** Fact text templates, qualifier lexicons and spelled-number tables live in one table per language (English now). No English literals scattered through verifier logic.
+4. **Self-contained run records.** Each run record holds everything needed to render the notes without `data/`: fixture header, claims, per-claim verification, and the text of every cited fact. The review page and the static demo site render from run records alone.
+5. **Unattended CLI.** Every command runs without prompts unless a flag asks for them, returns a non-zero exit code on failure, and is safe to re-run. Live matchday mode will call these on a schedule.
+6. **One template, two outputs.** The review page (step 11) and the static demo site (step 13) share one rendering template.
