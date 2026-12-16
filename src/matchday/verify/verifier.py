@@ -68,7 +68,9 @@ def _fact_supported_numbers(fact: dict) -> set[float]:
             nums.update(extract_numbers(v))
     for v in fact.get("display", {}).values():
         if isinstance(v, str):
-            nums.update(extract_numbers(v))
+            # Use extract_claim_numbers so spelled ordinals stored in display
+            # (e.g. display["first_meeting"] = "first") are recognised.
+            nums.update(extract_claim_numbers(v))
     return nums
 
 

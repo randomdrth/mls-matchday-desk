@@ -23,7 +23,7 @@ from matchday.facts.generators import (
     xg_delta,
 )
 from matchday.facts.models import Fact, FactType
-from matchday.verify.extract import extract_numbers
+from matchday.verify.extract import extract_claim_numbers, extract_numbers
 
 UTC = timezone.utc
 
@@ -519,6 +519,8 @@ def test_h2h_first_year_shown():
     # First meeting in 2026 (data only has 2026 games here)
     assert facts[0].values["since_year"] == 2026
     assert "first meeting" in facts[0].text
+    # "first" (spelled ordinal 1) must appear in display so the verifier passes
+    assert facts[0].display.get("first_meeting") == "first"
 
 
 def test_h2h_playoff_note_shown():
@@ -897,7 +899,9 @@ def test_engine_returns_multiple_types():
 def _all_display_nums(fact: Fact) -> set[float]:
     nums: set[float] = set()
     for v in fact.display.values():
-        nums |= extract_numbers(v)
+        # Mirror _fact_supported_numbers: use extract_claim_numbers so spelled
+        # ordinals in display (e.g. "first") are recognised.
+        nums |= extract_claim_numbers(v)
     for v in fact.values.values():
         if isinstance(v, (int, float)):
             nums.add(float(v))
@@ -918,6 +922,11 @@ def _build_consistency_facts() -> list[Fact]:
     all_facts += head_to_head.generate(store, fx)
     all_facts += season_rank.generate(store, fx)
 
+    # H2H where first meeting is after 2013 — text contains "first" (ordinal 1)
+    games_h2h_new = _games(("h1", T[0], "tA", "tB", 1, 0, "2026", False))
+    store_h2h = _make_store(games_h2h_new)
+    all_facts += head_to_head.generate(store_h2h, fx)
+
     # XG delta (include player_xg so goals come from player table)
     txg = _team_xg(*[("g" + str(i), "tA", T[i], 3, 1.5, "2026") for i in range(5)])
     pxg2 = _player_xg(*[("p1", f"g{i}", "tA", T[i], 3, "2026") for i in range(5)])
@@ -933,12 +942,13 @@ def _build_consistency_facts() -> list[Fact]:
 
 
 def test_numbers_in_text_match_display():
-    """Every number extracted from fact.text must appear in display or values."""
+    """Every number extracted from fact.text (using the verifier extractor, which
+    includes spelled ordinals) must appear in display or values."""
     facts = _build_consistency_facts()
     assert facts, "Expected at least some facts to test"
     failures: list[str] = []
     for f in facts:
-        text_nums = extract_numbers(f.text)
+        text_nums = extract_claim_numbers(f.text)
         allowed = _all_display_nums(f)
         missing = text_nums - allowed
         if missing:
