@@ -4,11 +4,45 @@ from __future__ import annotations
 
 import subprocess
 import uuid
+import zoneinfo
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
+
+_NY = zoneinfo.ZoneInfo("America/New_York")
+
+
+class FixtureHeader(BaseModel):
+    """Minimal fixture identity stored in every run record.
+
+    Provides enough information to render the notes header and the fixture
+    label in the review page and static demo site without loading data/.
+    """
+
+    home_team_id: str
+    home_team_name: str
+    away_team_id: str
+    away_team_name: str
+    kickoff_utc: str  # ISO-8601, e.g. "2026-05-16T23:30:00+00:00"
+    kickoff_et: str  # formatted for display, e.g. "5/16/2026 7:30 PM ET"
+    season_name: str
+    knockout_game: bool
+
+
+def render_notes_header(record: "RunRecord") -> str:
+    """Render the notes header line from a run record, without loading data/.
+
+    Returns a string of the form:
+        {HomeTeam} vs {AwayTeam} | {kickoff_et}
+
+    Returns an empty string if fixture_header is not populated.
+    """
+    h = record.fixture_header
+    if h is None:
+        return ""
+    return f"{h.home_team_name} vs {h.away_team_name} | {h.kickoff_et}"
 
 
 def _git_sha() -> str:
@@ -57,6 +91,7 @@ class RunRecord(BaseModel):
     claims: list[dict[str, Any]]  # NotesDraft claims serialized
     verification: list[dict[str, Any]] = []  # ClaimResult serialized
     retrieved_facts: list[dict[str, Any]] = []  # all facts shown to the agent (SPEC 18 rule 4)
+    fixture_header: FixtureHeader | None = None  # SPEC 18 rule 4: render header without data/
     experiment: str | None = None  # e.g. "mutation_base"
 
 

@@ -12,6 +12,10 @@ SPEC.md steps 7 to 13: mutation eval, pgvector, revise loop and human review, th
 1. **Number-safe generation.** The model writes slot references instead of numbers ("San Jose has {F3.wins} wins in its last {F3.n}"), and code fills the values from the facts. Wrong and swapped numbers become impossible by construction. Compare with free-text mode on the same fixtures: error rate, fluency, verified claims per note.
 2. **Live matchday mode.** Generate notes for every upcoming fixture before each matchday and publish them to the static site automatically. Track accuracy across a season.
 3. **Verified Spanish notes.** Notes in Spanish from the same facts. Numbers, names and citations are language-independent; context qualifiers need a Spanish lexicon.
+   Prerequisites (SPEC 18 rule 3, not yet done):
+   - Fact text templates: move from inline f-strings in each generator to a per-language table keyed by FactType (English first).
+   - Qualifier lexicons: the verifier's location, window, outcome and direction keyword lists need to live in a language table, not scattered through verifier.py.
+   - Spelled-number table: extract.py's one-to-twenty mapping needs a per-language structure so a Spanish verifier can recognize "uno", "dos", etc.
 
 ## Phase 3: depth
 - **A second league.** The data source also covers NWSL. Should need config and a cache run, not code changes.

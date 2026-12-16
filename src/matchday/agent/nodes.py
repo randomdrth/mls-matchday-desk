@@ -454,9 +454,23 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
     # Write run log
     from pathlib import Path
 
-    from matchday.tracking.runlog import RunRecord, write_run
+    from matchday.tracking.runlog import FixtureHeader, RunRecord, write_run
 
     runs_dir = config["configurable"].get("runs_dir", Path("runs"))
+
+    # Build fixture_header so the record is self-contained (SPEC 18 rule 4)
+    kickoff_et_str = _kickoff_ny(fixture)
+    fh = FixtureHeader(
+        home_team_id=fixture.get("home_team_id", ""),
+        home_team_name=home_name,
+        away_team_id=fixture.get("away_team_id", ""),
+        away_team_name=away_name,
+        kickoff_utc=fixture.get("kickoff", ""),
+        kickoff_et=kickoff_et_str,
+        season_name=fixture.get("season_name", ""),
+        knockout_game=bool(fixture.get("knockout_game", False)),
+    )
+
     record = RunRecord(
         run_id=state["run_id"],
         fixture_id=state["fixture_id"],
@@ -470,6 +484,7 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
         claims=claims,
         verification=state.get("verification") or [],
         retrieved_facts=state.get("retrieved_facts") or [],
+        fixture_header=fh,
         experiment=config["configurable"].get("experiment"),
     )
     write_run(record, runs_dir)
