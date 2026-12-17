@@ -1,0 +1,110 @@
+{
+  "generated_at": "2026-12-16T16:30:07.760671Z",
+  "experiment": "mutation_base",
+  "seed": 42,
+  "base_run_ids": [
+    "328006f8-82bd-4ac5-a964-8ced33767fa8",
+    "264807c4-fb2f-4bca-9541-50b90f67adc4",
+    "f647ed74-2683-4843-8379-02571121187b",
+    "7cfac0bf-f48c-4347-9868-9edf13b960d5",
+    "f188baa3-0e86-43ef-b605-c83fe3ad0ed7",
+    "53e4e66a-4820-4b71-b621-33495563a790",
+    "dd0aa621-ff99-4dd7-99d1-0addcbc278f3",
+    "9efff046-ce9b-4dac-b8d3-585c988d2eb8",
+    "9c8e86da-1998-453e-8f87-347dedcf71cd",
+    "cc2cd2ce-e905-4220-a583-1521e994b1eb",
+    "bbe2810b-c93d-454e-80ad-502bc4439292",
+    "511bc3f2-f505-4eee-9d3f-7b4db4379f92",
+    "63d166b7-9ebe-4f35-aa85-bc4a82cee3dc",
+    "d132cbb9-e3dd-44a3-8aae-51ca33546682",
+    "e547a727-14fc-4e7a-b265-5163d55600f7",
+    "77e70152-f361-4e73-93bc-f49d6dc73eb1",
+    "c9a3be14-41e8-46e0-aadf-91ec4521086e",
+    "460c58b8-6d8e-4fb4-be15-6da83ab209eb",
+    "d01c435b-178a-4f05-b0c1-f17146c96c97",
+    "c1eb28a7-83e1-44cd-8b04-dfb5d08b86dc",
+    "4c5ef5ac-e495-4750-b0b7-f651a9a53a84",
+    "97bf07ff-40fc-47e0-a65f-b8b34097eebd",
+    "eb41a0b5-e60b-4116-849b-3ff6abc4655c",
+    "639792ff-f64d-4a21-818f-05fe1142d75d",
+    "70a6c2ec-0ed7-4185-aa72-bb7b01055045",
+    "5509f8f3-c04b-422a-ba73-c66042d393f0",
+    "9d3f2f60-2382-4fbb-98de-dc24fb04bf7b",
+    "6f01e287-b894-4438-aa8a-edb7a4e49f4b",
+    "86685df9-bd69-466e-ba73-ca8a7503196e",
+    "ff3dd206-035c-4897-a152-dbb3606f0055",
+    "4311c393-f0c0-4b64-b6a3-5ddf4ba99589",
+    "0224bc48-c7fc-48b5-865c-0c35e344236e",
+    "6810f010-6fa4-4a82-a150-1a72d2742dc5",
+    "0ec1cad0-f3b3-4320-b881-b98653346f68",
+    "56424e2a-06ac-4d3a-ab23-9c3246fcef9b",
+    "67b9ef37-f900-42d3-a7cf-ce2949d97774",
+    "1d0416b7-e2a9-4e97-bbe3-6d0bcf3069f9",
+    "2cb05843-a2c8-4e42-bbfb-491747859663",
+    "edadc866-20d2-4bce-97bb-4510fb5c2cbb",
+    "e424bc26-9d55-4c1e-a527-a24901dc6974"
+  ],
+  "base_stats": {
+    "total_runs": 40,
+    "total_claims": 476,
+    "verified_claims": 384,
+    "failed_claims": 92,
+    "unsupported_claims": 0
+  },
+  "determinism_check": {
+    "nondeterministic_claims": 3,
+    "rate": 0.0078
+  },
+  "operators": {
+    "NUMBER": {
+      "n_applied": 382,
+      "caught": 382,
+      "caught_typed": 382,
+      "recall": 1.0,
+      "typed_recall": 1.0,
+      "n_collisions": 70
+    },
+    "NAME": {
+      "n_applied": 357,
+      "caught": 357,
+      "caught_typed": 357,
+      "recall": 1.0,
+      "typed_recall": 1.0
+    },
+    "CONTEXT": {
+      "n_applied": 225,
+      "caught": 111,
+      "caught_typed": 69,
+      "recall": 0.4933,
+      "typed_recall": 0.3067
+    },
+    "CITATION": {
+      "n_applied": 384,
+      "caught": 384,
+      "caught_typed": 384,
+      "recall": 1.0,
+      "typed_recall": 1.0
+    },
+    "UNSUPPORTED": {
+      "n_applied": 384,
+      "caught": 384,
+      "caught_typed": 384,
+      "recall": 1.0,
+      "typed_recall": 1.0
+    },
+    "TEAM_SWAP": {
+      "n_applied": 53,
+      "caught": 1,
+      "caught_typed": 1,
+      "recall": 0.0189,
+      "typed_recall": 0.0189
+    },
+    "NUMBER_SWAP": {
+      "n_applied": 298,
+      "caught": 3,
+      "caught_typed": 1,
+      "recall": 0.0101,
+      "typed_recall": 0.0034
+    }
+  }
+}

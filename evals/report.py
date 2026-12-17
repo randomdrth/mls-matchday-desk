@@ -1,7 +1,11 @@
 """Generate evals/results/REPORT.md from eval result files.
 
-Currently writes the E3 mutation table. E4, E5, E2, E6 tables will be added
+Writes the verifier review tables (v1 vs v2 on dev, v2 on held-out), the E3
+mutation table and the known blind spots. E4, E5, E2, E6 tables will be added
 in step 10 when those experiments have run.
+
+Inputs: the JSON and CSV files in evals/results/, plus runs/runs.jsonl for the
+held-out claim total. mutation_v1.json is a copy of mutation.json at 44528f8.
 
 Usage:
   uv run python evals/report.py
@@ -9,24 +13,29 @@ Usage:
 
 from __future__ import annotations
 
+import csv
 import json
+import sys
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).parent.parent
 RESULTS_DIR = REPO / "evals" / "results"
 REPORT_PATH = RESULTS_DIR / "REPORT.md"
+RUNS_FILE = REPO / "runs" / "runs.jsonl"
+HELDOUT_EXPERIMENT = "heldout_v2"
 
 OPERATORS = ["NUMBER", "NAME", "CONTEXT", "CITATION", "UNSUPPORTED", "TEAM_SWAP", "NUMBER_SWAP"]
 
 NOTES = {
-    "CONTEXT": "50% recall because only some sub-types fire (all-time, sole+tied, home/away, partial window); TEAM_SWAP sub-type rarely caught",  # noqa: E501
-    "TEAM_SWAP": "both swapped names are fixture teams; NAME check allows both; documented limitation",  # noqa: E501
-    "NUMBER_SWAP": "both numbers remain in cited facts; set-membership check passes; documented limitation",  # noqa: E501
+    "CONTEXT": "some sub-types are not expected to be caught (see MUTATIONS.md)",
+    "TEAM_SWAP": "both names are fixture teams, so the NAME check passes",
+    "NUMBER_SWAP": "both numbers are in the cited facts, so the NUMBER check passes",
 }
 
 
-def _load_mutation() -> dict | None:
-    p = RESULTS_DIR / "mutation.json"
+def _load_mutation(name: str = "mutation.json") -> dict | None:
+    p = RESULTS_DIR / name
     if not p.exists():
         return None
     return json.loads(p.read_text())
@@ -37,7 +46,7 @@ def _mutation_table(data: dict) -> str:
     bs = data["base_stats"]
     det = data.get("determinism_check", {})
     lines: list[str] = []
-    lines.append("## E3 Verifier mutation recall")
+    lines.append("## E3 Verifier mutation recall (v2, dev set)")
     lines.append("")
     lines.append(
         f"Base pool: {bs['verified_claims']} VERIFIED claims from "
@@ -45,7 +54,16 @@ def _mutation_table(data: dict) -> str:
     )
     nd = det.get("nondeterministic_claims", 0)
     nv = bs["verified_claims"]
-    lines.append(f"Determinism check: {nd} non-deterministic / {nv} verified.")
+    lines.append("")
+    lines.append(
+        f"Determinism: {nd} of {nv} verified claims changed status when re-verified unchanged."
+    )
+    number = ops["NUMBER"]
+    lines.append("")
+    lines.append(
+        f"Collisions: for {number['n_collisions']} of {number['n_applied']} NUMBER mutations, "
+        "the first replacement tried was already in the cited facts, so a later one was used."
+    )
     lines.append("")
     lines.append("| Operator | N | Caught | Recall | Typed recall | Notes |")
     lines.append("|---|---|---|---|---|---|")
@@ -57,11 +75,215 @@ def _mutation_table(data: dict) -> str:
         typed = s.get("typed_recall", 0.0)
         note = NOTES.get(op, "")
         if op == "NUMBER":
-            nc = s.get("n_collisions", 0)
-            if nc:
-                note = f"{nc} first-replacement collisions"
+            note = f"{s.get('n_collisions', 0)} collisions"
         lines.append(f"| {op} | {n} | {caught} | {recall:.1%} | {typed:.1%} | {note} |")
     return "\n".join(lines)
+
+
+def _read_csv(name: str) -> list[dict[str, str]]:
+    with (RESULTS_DIR / name).open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def _heldout_base() -> dict[str, int]:
+    """Run and claim totals for the held-out experiment, from the run log."""
+    if not RUNS_FILE.exists():
+        sys.exit(f"[error] {RUNS_FILE} not found; it is needed for the held-out claim total.")
+    with RUNS_FILE.open(encoding="utf-8") as f:
+        runs = [r for r in map(json.loads, f) if r.get("experiment") == HELDOUT_EXPERIMENT]
+    keys = {(r["model"], r["fixture_id"]) for r in runs}
+    shas = {r["git_sha"] for r in runs}
+    if not runs or len(keys) != len(runs) or len(shas) != 1 or any(r["dirty"] for r in runs):
+        sys.exit(
+            "[error] held-out runs must be clean, from one git sha, one per model and fixture."
+        )
+    statuses = [v["status"] for r in runs for v in r["verification"]]
+    return {
+        "total_runs": len(runs),
+        "total_claims": len(statuses),
+        "flags": sum(s != "VERIFIED" for s in statuses),
+    }
+
+
+def _review_stats(
+    total_claims: int,
+    expected_flags: int,
+    flagged: list[dict[str, str]],
+    sample: list[dict[str, str]],
+    label: str,
+) -> dict[str, int]:
+    """Count review labels in one label column. Exits on unlabeled or inconsistent rows."""
+    if len(flagged) != expected_flags:
+        sys.exit(f"[error] {len(flagged)} flagged rows, expected {expected_flags}.")
+    f = Counter(r[label] for r in flagged)
+    s = Counter(r[label] for r in sample)
+    if set(f) - {"FP", "TP", "TP_MINOR"} or set(s) - {"OK", "MISS", "MISS_MINOR", "CHECK"}:
+        sys.exit(f"[error] missing or unknown {label} values: {dict(f)} {dict(s)}")
+    return {
+        "claims": total_claims,
+        "flags": len(flagged),
+        "false": f["FP"],
+        "real": f["TP"],
+        "minor": f["TP_MINOR"],
+        "sample": len(sample),
+        "miss": s["MISS"],
+        "miss_minor": s["MISS_MINOR"],
+        "check": s["CHECK"],
+    }
+
+
+def _review_row(name: str, label: str, s: dict[str, int]) -> str:
+    misses = s["miss"] + s["miss_minor"]
+    detail = f"{s['miss']} wrong, {s['miss_minor']} unsupported"
+    if s["check"]:
+        detail += f", {s['check']} unresolved"
+    return (
+        f"| {name} | {label} | {s['claims']} | {s['flags']} | {s['false']} | {s['real']} "
+        f"| {s['minor']} | {misses} of {s['sample']} ({detail}) |"
+    )
+
+
+REVIEW_HEADER = [
+    "| Verifier | Labels | Total claims | Flags | False flags | Real errors "
+    "| Unsupported additions | Sampled misses |",
+    "|---|---|---|---|---|---|---|---|",
+]
+
+
+def _review_section(v1_mut: dict, v2_mut: dict) -> str:
+    v1_base, v2_base, held = v1_mut["base_stats"], v2_mut["base_stats"], _heldout_base()
+    v1 = _review_stats(
+        v1_base["total_claims"],
+        v1_base["total_claims"] - v1_base["verified_claims"],
+        _read_csv("review_flagged_v1.csv"),
+        _read_csv("review_sample_v1.csv"),
+        "claude_label",
+    )
+    v2 = _review_stats(
+        v2_base["total_claims"],
+        v2_base["total_claims"] - v2_base["verified_claims"],
+        _read_csv("review_flagged.csv"),
+        _read_csv("review_sample.csv"),
+        "human_label",
+    )
+    ho = _review_stats(
+        held["total_claims"],
+        held["flags"],
+        _read_csv("review_flagged_heldout.csv"),
+        _read_csv("review_sample_heldout.csv"),
+        "human_label",
+    )
+    lucky = sum("wrong reason" in r["claude_note"] for r in _read_csv("review_flagged.csv"))
+    return "\n".join(
+        [
+            "## Verifier review",
+            "",
+            "Every flagged claim was labeled, plus a random sample of claims that passed.",
+            "",
+            "- False flag: the claim is fine and should have passed.",
+            "- Real error: the claim contradicts its cited facts.",
+            "- Unsupported addition: the claim adds scope its cited facts do not state, "
+            'such as "in the 2026 season" on a streak.',
+            "- Sampled miss: a claim in the passed sample that should have been flagged.",
+            "",
+            "Labels: v2 uses `human_label`. An LLM drafted those labels and the author "
+            "confirmed them. v1 uses `claude_label`, which is LLM-drafted and not confirmed.",
+            "",
+            "### v1 vs v2, dev set",
+            "",
+            *REVIEW_HEADER,
+            _review_row("v1", "claude_label (not confirmed)", v1),
+            _review_row("v2", "human_label (confirmed)", v2),
+            "",
+            "v1 and v2 were scored on separate drafts of the same 20 fixtures, so the claims "
+            "differ. v2 was built after reviewing v1 flags on this set. The held-out set is "
+            "the fairer test.",
+            "",
+            f"{lucky} of the {v2['real']} v2 real errors was flagged for an unrelated reason: "
+            'the word "first" in "first half" was read as the number 1.',
+            "",
+            "### v2, held-out set",
+            "",
+            *REVIEW_HEADER,
+            _review_row("v2", "human_label (confirmed)", ho),
+            "",
+            "### Sample sizes",
+            "",
+            "| Set | Fixtures | Runs | Total claims | Flags labeled | Passed claims sampled |",
+            "|---|---|---|---|---|---|",
+            f"| v1 dev | 20 | {v1_base['total_runs']} | {v1['claims']} | {v1['flags']} "
+            f"| {v1['sample']} of {v1_base['verified_claims']} |",
+            f"| v2 dev | 20 | {v2_base['total_runs']} | {v2['claims']} | {v2['flags']} "
+            f"| {v2['sample']} of {v2_base['verified_claims']} |",
+            f"| v2 held-out | 10 | {held['total_runs']} | {ho['claims']} | {ho['flags']} "
+            f"| {ho['sample']} of {held['total_claims'] - held['flags']} |",
+            "",
+            f"The held-out samples are small: {ho['flags']} flags and {ho['sample']} passed "
+            "claims. One label changes the picture, so read these as counts, not rates.",
+        ]
+    )
+
+
+def _example(rows: list[dict[str, str]], run_prefix: str, claim_id: str) -> dict[str, str]:
+    matches = [r for r in rows if r["run_id"].startswith(run_prefix) and r["claim_id"] == claim_id]
+    if len(matches) != 1:
+        sys.exit(f"[error] expected one review row for {run_prefix} {claim_id}.")
+    return matches[0]
+
+
+def _quote(row: dict[str, str]) -> list[str]:
+    return [
+        f'- Claim: "{row["claim_text"]}"',
+        f'- Cited fact: "{row["cited_fact_texts"]}"',
+        f"- Verifier: {row['verifier_status']}"
+        + (f" ({row['reasons']})" if row["reasons"] else ""),
+    ]
+
+
+def _blind_spots(data: dict) -> str:
+    flagged, sample = (
+        _read_csv("review_flagged_heldout.csv"),
+        _read_csv("review_sample_heldout.csv"),
+    )
+    team, num = data["operators"]["TEAM_SWAP"], data["operators"]["NUMBER_SWAP"]
+    return "\n".join(
+        [
+            "## Known blind spots (v2)",
+            "",
+            "All examples are from the held-out review CSVs.",
+            "",
+            "### Team and number binding",
+            "",
+            "The verifier checks that each name and number is allowed. It does not check that "
+            "they belong together. This example credits Suárez's goals to D.C. United, the "
+            "other team in the fixture.",
+            "",
+            *_quote(_example(sample, "37544620", "C12")),
+            "",
+            f"The mutation eval shows the same gap: TEAM_SWAP caught {team['caught']} of "
+            f"{team['n_applied']}, NUMBER_SWAP caught {num['caught']} of {num['n_applied']}.",
+            "",
+            "### Unsupported scope",
+            "",
+            "Scope added to a streak is caught only when it brings in a number the cited facts "
+            'lack, usually a year and sometimes a window such as "last 5". "This season" '
+            "passes. Both claims below are from the same note.",
+            "",
+            "Missed, no year:",
+            "",
+            *_quote(_example(sample, "7f264786", "C02")),
+            "",
+            "Caught, because of the year:",
+            "",
+            *_quote(_example(flagged, "7f264786", "C03")),
+            "",
+            '### "New York time" read as a team',
+            "",
+            'The NAME check matches "New York" to a team. This is a false flag.',
+            "",
+            *_quote(_example(flagged, "59f60a79", "C02")),
+        ]
+    )
 
 
 def _e4_placeholder() -> str:
@@ -87,10 +309,14 @@ def build_report() -> str:
     sections.append(_e4_placeholder())
     sections.append("")
 
-    # E3
     mutation_data = _load_mutation()
-    if mutation_data:
+    mutation_v1 = _load_mutation("mutation_v1.json")
+    if mutation_data and mutation_v1:
+        sections.append(_review_section(mutation_v1, mutation_data))
+        sections.append("")
         sections.append(_mutation_table(mutation_data))
+        sections.append("")
+        sections.append(_blind_spots(mutation_data))
     else:
         sections.append("## E3 Verifier mutation recall\n\n*(Not yet run.)*")
     sections.append("")

@@ -1,6 +1,6 @@
 # MLS Matchday Desk
 
-A verified AI drafting tool for MLS pregame notes, aimed at the trust problem in AI sports content: every claim must trace to a code-computed stat, or it gets flagged for review. Verification is in progress; the pipeline currently drafts and cites, with the checker and eval loop coming next.
+A verified AI drafting tool for MLS pregame notes, aimed at the trust problem in AI sports content: every claim must trace to a code-computed stat, or it gets flagged for review. The pipeline drafts, cites and checks each claim in code. The verify-revise loop and human review step come next.
 
 ![MLS Matchday Desk architecture](docs/architecture.svg)
 
@@ -19,17 +19,33 @@ The agent surfaces the most interesting stats and storylines for a given fixture
 - 8-tool MCP server working in Claude Desktop; typed input/output schemas, entity resolution, stable fact IDs
 - LangGraph agent drafting cited notes with local Qwen 3.5 4B and 9B via Ollama
 - JSONL run log with per-node timings, token counts, git sha, and dirty flag
+- Code-only claim verifier (CITATION, NUMBER, NAME, CONTEXT, UNSUPPORTED error types)
+- Verifier evals: injected-error recall, and labeled review of real drafts on a dev set and a held-out set
 
 **In progress**
-- Code-only claim verifier (CITATION, NUMBER, NAME, CONTEXT, UNSUPPORTED error types)
 - Verify-revise loop (max 2 rounds, loop on/off flag)
 - Human review interrupt with CLI and FastAPI endpoints
-- Evals: how many injected errors the verifier catches, and whether a verify-revise loop makes a 4B local model as reliable as a 9B; plus golden Q&A, error attribution, retrieval check
+- Remaining evals: whether a verify-revise loop makes a 4B local model as reliable as a 9B; golden Q&A, error attribution, retrieval check
 - pgvector retriever (currently using in-memory salience index)
+
+## Results
+
+Full tables, definitions and examples: [evals/results/REPORT.md](evals/results/REPORT.md).
+
+| Verifier v2 | Total claims | Flags | False flags | Real errors | Unsupported additions | Sampled misses |
+|---|---|---|---|---|---|---|
+| Dev set | 486 | 16 | 8 | 2 | 6 | 2 of 30 |
+| Held-out set | 244 | 3 | 1 | 0 | 2 | 5 of 20 |
+
+- v1 raised 92 flags on 476 dev claims, 85 of them false. v1 labels are LLM-drafted and not confirmed. v2 labels are LLM-drafted and confirmed by the author.
+- Injected errors: v2 caught 100.0% of wrong numbers, wrong names, fake citations and missing citations, and 48.1% of context changes.
+- It caught 0 of 69 team swaps and 0 of 365 number swaps. It checks that names and numbers are allowed, not that they belong together.
+- Of the 5 held-out misses, 1 was wrong and 4 added scope the facts do not state, such as "this season" on a streak.
+- The held-out samples are small: 3 flags and 20 passed claims.
 
 ## Sample output
 
-Excerpt, copied verbatim from runs/e3a26e62-9bdf-4311-974e-b35be571b737.md (9B, no verification yet):
+Excerpt, copied verbatim from runs/e3a26e62-9bdf-4311-974e-b35be571b737.md (9B, drafted before the verifier was added):
 
 ```
 ## Headline
@@ -50,7 +66,7 @@ Excerpt, copied verbatim from runs/e3a26e62-9bdf-4311-974e-b35be571b737.md (9B, 
 - Preston Judd has contributed 3 goals for San Jose this season, with 1 goal in his last 5 matches. *[7VqGXPjeQv:PLAYER_SCORING:4JMAkkK1qK:9bd01c64]*
 ```
 
-This run shows three issues a reviewer would fix: "MLS leaders" (San Jose was tied for 1st with Vancouver), "all-time" (the data starts in 2013), and a typo ("23th"). The verifier in progress is designed to flag the first two; typos are left to human review.
+This run shows three issues a reviewer would fix: "MLS leaders" (San Jose was tied for 1st with Vancouver), "all-time" (the data starts in 2013), and a typo ("23th"). The current verifier flags the first two. It does not catch the typo, which is left to human review.
 
 ## How to run
 
