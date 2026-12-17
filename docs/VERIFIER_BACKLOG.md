@@ -77,9 +77,9 @@ Wrong subject and window for the number:
 
 A pattern scan of all 711 v2 VERIFIED claims found one binding error (Suárez credited to D.C. United) and none of the other checked shapes (player stat without player, wrong last-5 number, W-D-L order, scored/conceded swap, points). These pattern checks are a starting point for v3 binding. The scan is [evals/scan_binding.py](../evals/scan_binding.py).
 
-The scan does not parse counts in verb form. Reading the claims turned up one error it misses:
+The scan does not catch every binding error. Reading the claims turned up one it misses, because the loss count is stated as a verb ("lost all 4") and the scan reads only forms like "4 losses":
 
 - Claim: "Austin FC is on a 6-match winless streak and has lost all 4 of their away games this season."
 - Cited fact: "Austin FC is 0 wins, 2 draws, 2 losses away from home in MLS regular-season play this season (7 goals scored, 10 conceded in 4 matches)."
 - Status: VERIFIED (should be flagged). Austin lost 2 of the 4 and drew 2.
-- Source: `claims_dev_v2.jsonl`, run `23a46b3b`, claim C9. Not yet confirmed by the author.
+- Source: `claims_dev_v2.jsonl`, run `23a46b3b`, claim C9. The author confirmed this example as a real error.
