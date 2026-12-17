@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     # Data
     data_dir: Path = Path("data")
+    runs_dir: Path = Path("runs")
 
     # LLM
     model_small: str = "qwen3.5:4b"

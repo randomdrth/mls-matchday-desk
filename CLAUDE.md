@@ -21,8 +21,9 @@ uv run ruff check . && uv run ruff format .
 docker compose up -d db                   # Postgres + pgvector
 uv run python scripts/build_cache.py      # the ONLY script that calls the ASA API
 uv run matchday facts <fixture_id>
-uv run matchday notes <fixture_id> [--model small|large] [--loop/--no-loop]
-uv run matchday review <run_id>
+uv run matchday notes <fixture_id> [--model small|large] [--loop/--no-loop] [--no-review]
+uv run matchday review <run_id> [--approve | --reject] [--edit CLAIM_ID "new text"] [--drop CLAIM_ID]
+uv run matchday review <run_id> --interactive  # the only mode that prompts
 uv run matchday-mcp                       # MCP server, stdio
 uv run uvicorn matchday.api.app:app --reload
 uv run python evals/run_experiment.py

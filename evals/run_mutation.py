@@ -421,6 +421,7 @@ async def _run_one(
     t0 = time.monotonic()
     result = await run_notes(
         fixture_id=fixture_id,
+        review=False,
         model_role=model,
         loop=False,
         store=store,

@@ -24,6 +24,7 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
+from langgraph.types import interrupt
 
 from matchday.agent.prompts import (
     DRAFT_SYSTEM,
@@ -33,8 +34,15 @@ from matchday.agent.prompts import (
     REVISE_SYSTEM,
     REVISE_USER,
 )
+from matchday.agent.review import ReviewRequest, apply_review
 from matchday.agent.state import AgentState, NotesDraft, PlanOutput, RevisionOutput
-from matchday.tracking.runlog import ClaimContent, RevisionAction, RoundCounts
+from matchday.tracking.runlog import (
+    ClaimContent,
+    ReviewRecord,
+    RevisionAction,
+    RoundCounts,
+    write_feedback,
+)
 
 _NY = zoneinfo.ZoneInfo("America/New_York")
 
@@ -414,7 +422,7 @@ async def verify(state: AgentState, config: RunnableConfig) -> dict:
         for r in state.get("revisions") or []
     ]
     return {
-        "verification": [r.model_dump() for r in results],
+        "verification": [r.model_dump(mode="json") for r in results],
         "round_counts": [*(state.get("round_counts") or []), counts.model_dump()],
         "revisions": revisions,
         "node_timings": _add_timing(state, "verify", elapsed),
@@ -542,12 +550,19 @@ async def revise(state: AgentState, config: RunnableConfig) -> dict:
 
 
 async def human_review(state: AgentState, config: RunnableConfig) -> dict:
-    """Passthrough interrupt point: will be wired in step 9b.
+    """Wait for a reviewer, then apply their edits, drops and decision.
 
-    For now, auto-approves when reached.
+    The interrupt is resumed with a serialized ReviewRequest. On resume LangGraph runs
+    this node again from the top, so nothing before the interrupt may have side effects.
+    Without a decision the graph returns here and waits again.
     """
-    _log("human_review", "passthrough (auto-approve)")
-    return {}
+    if not state.get("review_enabled"):
+        return {"review": ReviewRecord(outcome="skipped").model_dump()}
+    request = ReviewRequest.model_validate(interrupt({"run_id": state["run_id"]}))
+    update, rows = apply_review(state, request, config["configurable"].get("store"))
+    write_feedback(rows, config["configurable"]["runs_dir"])
+    _log("human_review", f"{update['review']['outcome'] or 'awaiting review'}")
+    return update
 
 
 # ---------------------------------------------------------------------------
@@ -556,7 +571,10 @@ async def human_review(state: AgentState, config: RunnableConfig) -> dict:
 
 
 async def finalize(state: AgentState, config: RunnableConfig) -> dict:
-    """Render Markdown notes and write the run log to runs/."""
+    """Render Markdown notes and write the run log to runs/.
+
+    A rejected run is logged but has no final notes.
+    """
     _log("finalize", "start")
     t0 = time.monotonic()
 
@@ -588,6 +606,8 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
     # Build verification lookup
     verification = state.get("verification") or []
     verify_map: dict[str, dict] = {r["claim_id"]: r for r in verification}
+    review = state.get("review") or {}
+    overridden = set(review.get("overridden", []))
 
     for section in sections:
         section_claims = [c for c in claims if c.get("section") == section]
@@ -607,10 +627,12 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
                 badge = " [UNSUPPORTED]"
             else:
                 badge = ""
+            if c["claim_id"] in overridden:
+                badge += " [approved by reviewer]"
             lines.append(f"- {c['text']}{cite_str}{badge}")
         lines.append("")
 
-    final_notes = "\n".join(lines)
+    final_notes = None if review.get("outcome") == "rejected" else "\n".join(lines)
 
     elapsed = round(time.monotonic() - t0, 3)
     _log("finalize", f"done in {elapsed}s")
@@ -637,12 +659,12 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
         knockout_game=bool(fixture.get("knockout_game", False)),
     )
 
+    meta = {"think": False, "num_ctx": 8192, **(state.get("run_meta") or {})}
     record = RunRecord(
+        **meta,
         run_id=state["run_id"],
         fixture_id=state["fixture_id"],
         model=state["model_role"],
-        think=config["configurable"].get("think", False),
-        num_ctx=config["configurable"].get("num_ctx", 8192),
         loop=state.get("loop", False),
         node_timings=timings,
         token_counts=state.get("token_counts") or [],
@@ -651,11 +673,11 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
         verification=state.get("verification") or [],
         retrieved_facts=state.get("retrieved_facts") or [],
         fixture_header=fh,
-        experiment=config["configurable"].get("experiment"),
         max_revise_rounds=state.get("max_revise_rounds"),
         rounds_used=state.get("revise_count", 0),
         round_counts=state.get("round_counts") or [],
         revisions=state.get("revisions") or [],
+        review=state.get("review"),
     )
     write_run(record, runs_dir)
 

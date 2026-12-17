@@ -6,16 +6,21 @@ Graph topology:
                                                  |    v   (see route_after_verify)
                                                  revise
 
-human_review is a passthrough stub until the interrupt is wired.
+human_review interrupts and the graph state is saved to runs/checkpoints.sqlite, so
+review_run can resume it from another process. An edit or drop without a decision
+returns to human_review. With review=False nothing waits and no checkpoint is written.
 
 Usage::
 
     result = await run_notes(
         fixture_id="7VqGXPjeQv",
         model_role="large",
+        review=True,
         loop=False,
         store=DataStore.from_parquet("data/"),
     )
+    request = ReviewRequest(decision="approve")
+    result = await review_run(result["run_id"], request, store)
     print(result["final_notes"])
 """
 
@@ -26,7 +31,9 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph import END, StateGraph
+from langgraph.types import Command
 
 from matchday.agent.nodes import (
     draft,
@@ -38,7 +45,11 @@ from matchday.agent.nodes import (
     revise,
     verify,
 )
+from matchday.agent.review import ReviewRequest, RunNotReviewableError, check_claim_ids
 from matchday.agent.state import AgentState
+from matchday.tracking.runlog import find_run, run_provenance
+
+CHECKPOINT_FILE = "checkpoints.sqlite"
 
 
 def route_after_verify(state: AgentState) -> str:
@@ -57,8 +68,13 @@ def route_after_verify(state: AgentState) -> str:
     return "revise" if rejected else "human_review"
 
 
-def build_graph() -> StateGraph:
-    """Build and compile the agent graph (no checkpointer)."""
+def route_after_review(state: AgentState) -> str:
+    """Finalize once the review has an outcome. Otherwise wait for the reviewer again."""
+    return "finalize" if state["review"]["outcome"] else "human_review"
+
+
+def build_graph(checkpointer=None):
+    """Build and compile the agent graph. Human review needs a checkpointer."""
     g = StateGraph(AgentState)
     g.add_node("load_fixture", load_fixture)
     g.add_node("plan", plan)
@@ -79,10 +95,10 @@ def build_graph() -> StateGraph:
     g.add_edge("draft", "verify")
     g.add_conditional_edges("verify", route_after_verify, ["revise", "human_review"])
     g.add_edge("revise", "verify")
-    g.add_edge("human_review", "finalize")
+    g.add_conditional_edges("human_review", route_after_review, ["human_review", "finalize"])
     g.add_edge("finalize", END)
 
-    return g.compile()
+    return g.compile(checkpointer=checkpointer)
 
 
 async def _make_mcp_search_fn(fixture_id: str):
@@ -151,8 +167,16 @@ async def _make_mcp_search_fn(fixture_id: str):
     return search_fn, cleanup
 
 
+def _team_names(store) -> dict[str, str]:
+    if store is None:
+        return {}
+    return {row["team_id"]: row["team_name"] for row in store.teams.iter_rows(named=True)}
+
+
 async def run_notes(
     fixture_id: str,
+    *,
+    review: bool,
     model_role: str = "large",
     loop: bool | None = None,
     store=None,
@@ -160,17 +184,20 @@ async def run_notes(
     runs_dir: Path | str = Path("runs"),
     experiment: str | None = None,
 ) -> dict[str, Any]:
-    """Run the notes-generation graph for one fixture.
+    """Run the notes-generation graph for one fixture, up to human review.
 
     Args:
         fixture_id: The game_id of the fixture.
+        review: True stops at human review and saves a checkpoint for review_run. False
+            finalizes at once with outcome "skipped". Evals must pass False. There is no
+            default, so every caller has to choose.
         model_role: "small" or "large".
         loop: Verify-revise loop on or off. None uses LOOP_ENABLED from config.
         store: DataStore instance. Required in production.
         search_fn: Optional async search function (for tests). If None, uses MCP.
         runs_dir: Directory to write the run log.
 
-    Returns the final AgentState dict (includes "final_notes" and "run_id").
+    Returns the AgentState dict. "final_notes" is None while the run awaits review.
     """
     from matchday.agent.llm import get_chat_model
     from matchday.config import settings
@@ -180,19 +207,11 @@ async def run_notes(
     # Set up the LLM
     llm = get_chat_model(model_role)
 
-    # Build team name map for display
-    team_names: dict[str, str] = {}
-    if store is not None:
-        for row in store.teams.iter_rows(named=True):
-            team_names[row["team_id"]] = row["team_name"]
-
     # Set up search_fn (MCP or injected)
     cleanup = None
     if search_fn is None:
         print(f"[agent] spawning matchday-mcp for fixture {fixture_id}...", file=sys.stderr)
         search_fn, cleanup = await _make_mcp_search_fn(fixture_id)
-
-    graph = build_graph()
 
     initial_state: AgentState = {
         "fixture_id": fixture_id,
@@ -213,27 +232,89 @@ async def run_notes(
         "parse_failures": 0,
         "node_timings": {},
         "token_counts": [],
+        "run_meta": {
+            **run_provenance(),
+            "think": settings.model_think,
+            "num_ctx": settings.num_ctx,
+            "experiment": experiment,
+        },
+        "review_enabled": review,
+        "review": None,
         "error": None,
         "final_notes": None,
     }
 
     config = {
         "configurable": {
+            "thread_id": run_id,
             "store": store,
             "llm": llm,
             "search_fn": search_fn,
-            "team_names": team_names,
+            "team_names": _team_names(store),
             "runs_dir": Path(runs_dir),
-            "think": settings.model_think,
-            "num_ctx": settings.num_ctx,
-            "experiment": experiment,
         }
     }
 
     try:
-        result = await graph.ainvoke(initial_state, config=config)
+        if not review:
+            return await build_graph().ainvoke(initial_state, config=config)
+        Path(runs_dir).mkdir(parents=True, exist_ok=True)
+        async with _open_checkpoints(runs_dir) as saver:
+            return await build_graph(saver).ainvoke(initial_state, config=config)
     finally:
         if cleanup:
             await cleanup()
 
-    return result
+
+def _open_checkpoints(runs_dir: Path | str):
+    return AsyncSqliteSaver.from_conn_string(str(Path(runs_dir) / CHECKPOINT_FILE))
+
+
+async def _pending_state(graph, run_id: str) -> dict[str, Any]:
+    """Saved state of a run that is waiting at human_review, or RunNotReviewableError."""
+    snapshot = await graph.aget_state({"configurable": {"thread_id": run_id}})
+    if not snapshot.values:
+        raise RunNotReviewableError(f"run {run_id} not found")
+    if snapshot.next != ("human_review",):
+        reason = snapshot.values.get("error") or f"stopped at {', '.join(snapshot.next) or 'end'}"
+        raise RunNotReviewableError(f"run {run_id} is not awaiting review: {reason}")
+    return snapshot.values
+
+
+def _check_not_finalized(run_id: str, runs_dir: Path | str) -> None:
+    record = find_run(run_id, runs_dir)
+    if record is not None:
+        outcome = (record.get("review") or {}).get("outcome", "no review")
+        raise RunNotReviewableError(f"run {run_id} is already finalized ({outcome})")
+    if not (Path(runs_dir) / CHECKPOINT_FILE).exists():
+        raise RunNotReviewableError(f"run {run_id} not found")
+
+
+async def load_pending(run_id: str, runs_dir: Path | str = Path("runs")) -> dict[str, Any]:
+    """Return the state of a run that is awaiting review. Changes nothing."""
+    _check_not_finalized(run_id, runs_dir)
+    async with _open_checkpoints(runs_dir) as saver:
+        return await _pending_state(build_graph(saver), run_id)
+
+
+async def review_run(
+    run_id: str, request: ReviewRequest, store, runs_dir: Path | str = Path("runs")
+) -> dict[str, Any]:
+    """Resume a run from its checkpoint with a review. Needs no LLM or MCP server.
+
+    store supplies the team and player names used to verify edited claims.
+    Raises RunNotReviewableError or InvalidReviewError before changing anything.
+    """
+    _check_not_finalized(run_id, runs_dir)
+    config = {
+        "configurable": {
+            "thread_id": run_id,
+            "store": store,
+            "team_names": _team_names(store),
+            "runs_dir": Path(runs_dir),
+        }
+    }
+    async with _open_checkpoints(runs_dir) as saver:
+        graph = build_graph(saver)
+        check_claim_ids(request, await _pending_state(graph, run_id))
+        return await graph.ainvoke(Command(resume=request.model_dump()), config=config)

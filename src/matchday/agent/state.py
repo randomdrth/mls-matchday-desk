@@ -99,6 +99,12 @@ class AgentState(TypedDict):
     node_timings: dict[str, float]
     token_counts: list[dict[str, Any]]  # [{node, input_tokens, output_tokens}], one per LLM call
 
+    run_meta: dict[str, Any]  # run_provenance() plus think, num_ctx and experiment
+
+    # Human review
+    review_enabled: bool  # False skips the interrupt
+    review: dict[str, Any] | None  # ReviewRecord serialized
+
     # Set by retrieve if no facts found; causes graph to terminate before draft
     error: str | None
 

@@ -1,7 +1,8 @@
-"""Run log: one JSONL record per agent run in runs/."""
+"""Run log and review feedback: JSONL files in runs/."""
 
 from __future__ import annotations
 
+import json
 import subprocess
 import uuid
 import zoneinfo
@@ -73,6 +74,18 @@ def _git_dirty() -> bool:
         return False
 
 
+def run_provenance() -> dict[str, Any]:
+    """Start time and code version, taken when a run starts.
+
+    A review can finalize the run later, from different code.
+    """
+    return {
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "git_sha": _git_sha(),
+        "dirty": _git_dirty(),
+    }
+
+
 class RoundCounts(BaseModel):
     """Verification totals after one verify call. Round 0 is the original draft."""
 
@@ -108,6 +121,56 @@ class RevisionAction(BaseModel):
     status_after: str | None  # None when dropped or ignored
 
 
+class DroppedClaim(BaseModel):
+    """A claim the reviewer removed, as it was when dropped."""
+
+    claim_id: str
+    section: str
+    text: str
+    fact_ids: list[str]
+    status: str
+
+
+class ReviewRecord(BaseModel):
+    """What the reviewer did with a draft. outcome is None while review is pending."""
+
+    outcome: Literal["approved", "rejected", "skipped"] | None = None
+    edited: list[str] = []  # claim ids, including any dropped later
+    dropped: list[DroppedClaim] = []
+    overridden: list[str] = []  # ids of claims approved without being VERIFIED
+    reviewed_at: str | None = None  # None when skipped
+
+
+class CitedFact(BaseModel):
+    """A cited fact in a feedback row. Type and salience are None for an unknown id."""
+
+    fact_id: str
+    fact_type: str | None
+    salience: float | None
+
+
+class FeedbackRow(BaseModel):
+    """One review action on one claim: a JSONL line in runs/feedback.jsonl.
+
+    text_after and status_after are None when the claim does not reach the final
+    notes (drop, reject). Facts that were retrieved but not cited are in the run
+    record with the same run_id.
+    """
+
+    run_id: str
+    fixture_id: str
+    claim_id: str
+    section: str
+    action: Literal["approve", "reject", "edit", "drop"]
+    text_before: str
+    text_after: str | None
+    status_before: str
+    status_after: str | None
+    override: bool  # approved without being VERIFIED
+    cited_facts: list[CitedFact]
+    timestamp: str
+
+
 class RunRecord(BaseModel):
     """Schema for one JSONL line in runs/."""
 
@@ -134,6 +197,7 @@ class RunRecord(BaseModel):
     rounds_used: int = 0
     round_counts: list[RoundCounts] = []
     revisions: list[RevisionAction] = []
+    review: ReviewRecord | None = None  # None in records written before review existed
 
 
 def write_run(record: RunRecord, runs_dir: Path | str = Path("runs")) -> Path:
@@ -148,3 +212,19 @@ def write_run(record: RunRecord, runs_dir: Path | str = Path("runs")) -> Path:
     with path.open("a", encoding="utf-8") as fh:
         fh.write(record.model_dump_json() + "\n")
     return path
+
+
+def find_run(run_id: str, runs_dir: Path | str = Path("runs")) -> dict[str, Any] | None:
+    """Return the finalized run record with this id, or None."""
+    path = Path(runs_dir) / "runs.jsonl"
+    if not path.exists():
+        return None
+    with path.open(encoding="utf-8") as fh:
+        records = (json.loads(line) for line in fh if line.strip())
+        return next((r for r in records if r["run_id"] == run_id), None)
+
+
+def write_feedback(rows: list[FeedbackRow], runs_dir: Path | str = Path("runs")) -> None:
+    """Append review actions to runs/feedback.jsonl."""
+    with (Path(runs_dir) / "feedback.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write("".join(row.model_dump_json() + "\n" for row in rows))

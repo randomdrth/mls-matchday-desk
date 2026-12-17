@@ -1,6 +1,6 @@
 # MLS Matchday Desk
 
-A verified AI drafting tool for MLS pregame notes, aimed at the trust problem in AI sports content: every claim must trace to a code-computed stat, or it gets flagged for review. The pipeline drafts, cites and checks each claim in code. An optional loop sends rejected claims back to the model to fix or drop. The human review step comes next.
+A verified AI drafting tool for MLS pregame notes, aimed at the trust problem in AI sports content: every claim must trace to a code-computed stat, or it gets flagged for review. The pipeline drafts, cites and checks each claim in code. An optional loop sends rejected claims back to the model to fix or drop. By default, a run then stops for a person to approve, edit, drop or reject.
 
 ![MLS Matchday Desk architecture](docs/architecture.svg)
 
@@ -22,9 +22,10 @@ The agent surfaces the most interesting stats and storylines for a given fixture
 - Code-only claim verifier (CITATION, NUMBER, NAME, CONTEXT, UNSUPPORTED error types)
 - Verify-revise loop (max 2 rounds, off by default). Its effect on quality has not been measured yet
 - Verifier evals: injected-error recall, and labeled review of real drafts on a dev set and a held-out set
+- Human review from the command line: approve, reject, edit or drop claims. A draft waits in a SQLite checkpoint until reviewed, and every action is logged
 
 **In progress**
-- Human review interrupt with CLI and FastAPI endpoints
+- FastAPI endpoints and a review page
 - Remaining evals: whether a verify-revise loop makes a 4B local model as reliable as a 9B; golden Q&A, error attribution, retrieval check
 - pgvector retriever (currently using in-memory salience index)
 
