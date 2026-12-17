@@ -208,7 +208,8 @@ def _review_section(v1_mut: dict, v2_mut: dict) -> str:
             f"v1 was originally counted by claim id and showed {v1_by_id} flags. Some drafts "
             f"repeat a claim id, which hid {V1_FLAGS_MISSED_BY_ID} flagged claims. Counted by "
             f"position, v1 has {v1['flags']} flags. The author labeled the added "
-            f"{V1_FLAGS_MISSED_BY_ID} as false flags. The v2 counts are not affected.",
+            f"{V1_FLAGS_MISSED_BY_ID}: 2 false flags and 1 unsupported addition. The v2 counts "
+            "are not affected.",
             "",
             f"{lucky} of the {v2['real']} v2 real errors was flagged for an unrelated reason: "
             'the word "first" in "first half" was read as the number 1.',

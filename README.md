@@ -37,7 +37,7 @@ Full tables, definitions and examples: [evals/results/REPORT.md](evals/results/R
 | Dev set | 486 | 16 | 8 | 2 | 6 | 2 of 30 |
 | Held-out set | 244 | 3 | 1 | 0 | 2 | 5 of 20 |
 
-- v1 raised 95 flags on 476 dev claims, 88 of them false. v1 labels are LLM-drafted and not confirmed, except four rows the author confirmed. v2 labels are LLM-drafted and confirmed by the author.
+- v1 raised 95 flags on 476 dev claims: 87 false flags, 1 real error and 7 unsupported additions. v1 labels are LLM-drafted and not confirmed, except four rows the author confirmed. v2 labels are LLM-drafted and confirmed by the author.
 - Injected errors: v2 caught 100.0% of wrong numbers, wrong names, fake citations and missing citations, and 48.1% of context changes.
 - It caught 0 of 69 team swaps and 0 of 365 number swaps. It checks that names and numbers are allowed, not that they belong together.
 - Of the 5 held-out misses, 1 was wrong and 4 added scope the facts do not state, such as "this season" on a streak.

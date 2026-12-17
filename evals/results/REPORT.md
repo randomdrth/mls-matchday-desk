@@ -22,12 +22,12 @@ Labels: v2 uses `human_label`. An LLM drafted those labels and the author confir
 
 | Verifier | Labels | Total claims | Flags | False flags | Real errors | Unsupported additions | Sampled misses |
 |---|---|---|---|---|---|---|---|
-| v1 | claude_label (not confirmed, except four rows) | 476 | 95 | 88 | 1 | 6 | 3 of 30 (2 wrong, 1 unsupported, 1 unresolved) |
+| v1 | claude_label (not confirmed, except four rows) | 476 | 95 | 87 | 1 | 7 | 3 of 30 (2 wrong, 1 unsupported, 1 unresolved) |
 | v2 | human_label (confirmed) | 486 | 16 | 8 | 2 | 6 | 2 of 30 (0 wrong, 2 unsupported) |
 
 v1 and v2 were scored on separate drafts of the same 20 fixtures, so the claims differ. v2 was built after reviewing v1 flags on this set. The held-out set is the fairer test.
 
-v1 was originally counted by claim id and showed 92 flags. Some drafts repeat a claim id, which hid 3 flagged claims. Counted by position, v1 has 95 flags. The author labeled the added 3 as false flags. The v2 counts are not affected.
+v1 was originally counted by claim id and showed 92 flags. Some drafts repeat a claim id, which hid 3 flagged claims. Counted by position, v1 has 95 flags. The author labeled the added 3: 2 false flags and 1 unsupported addition. The v2 counts are not affected.
 
 1 of the 2 v2 real errors was flagged for an unrelated reason: the word "first" in "first half" was read as the number 1.
 
