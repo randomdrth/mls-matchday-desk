@@ -76,14 +76,14 @@ Small with the loop matches large without it if all three conditions hold. Condi
 
 For condition 3, take the `small_loopon` rows of `review_e4_fixed.csv` from both repeats and count each `label_group` once. With fewer than 10 distinct fixes, condition 3 is "too few fixes to judge".
 
-| Condition 3 | Conditions 1 and 2 | Overall result |
+| Conditions 1 and 2 | Condition 3 | Overall result |
 |---|---|---|
-| Too few fixes to judge | any | inconclusive on truth |
-| Holds | both hold in both repeats | match |
-| Holds | either fails in either repeat | does not match |
-| Fails | any | does not match |
+| Either fails in either repeat | any | does not match |
+| Both hold in both repeats | holds | match |
+| Both hold in both repeats | fails | does not match |
+| Both hold in both repeats | too few fixes to judge | inconclusive on truth |
 
-The report always shows the result of each condition next to the overall result, including when the overall result is "inconclusive on truth".
+The report always shows the result of each condition next to the overall result.
 
 Error counts from the sampled VERIFIED claims are reported per condition as descriptive only. Ten claims per condition are too few for a statistical comparison. No significance tests are planned.
 
