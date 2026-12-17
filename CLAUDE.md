@@ -26,7 +26,8 @@ uv run matchday review <run_id>
 uv run matchday-mcp                       # MCP server, stdio
 uv run uvicorn matchday.api.app:app --reload
 uv run python evals/run_experiment.py
-uv run python evals/report.py
+uv run python evals/export_claims.py      # runs/ -> evals/results/claims_*.jsonl
+uv run python evals/report.py             # reads only evals/results/
 ```
 Keep this list current when commands change.
 

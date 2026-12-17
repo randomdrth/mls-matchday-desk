@@ -4,8 +4,8 @@ Writes the verifier review tables (v1 vs v2 on dev, v2 on held-out), the E3
 mutation table and the known blind spots. E4, E5, E2, E6 tables will be added
 in step 10 when those experiments have run.
 
-Inputs: the JSON and CSV files in evals/results/, plus runs/runs.jsonl for the
-held-out claim total. mutation_v1.json is a copy of mutation.json at 44528f8.
+Reads only committed files in evals/results/. The claims_*.jsonl files come from
+evals/export_claims.py. mutation_v1.json is a copy of mutation.json at 44528f8.
 
 Usage:
   uv run python evals/report.py
@@ -22,8 +22,6 @@ from pathlib import Path
 REPO = Path(__file__).parent.parent
 RESULTS_DIR = REPO / "evals" / "results"
 REPORT_PATH = RESULTS_DIR / "REPORT.md"
-RUNS_FILE = REPO / "runs" / "runs.jsonl"
-HELDOUT_EXPERIMENT = "heldout_v2"
 
 OPERATORS = ["NUMBER", "NAME", "CONTEXT", "CITATION", "UNSUPPORTED", "TEAM_SWAP", "NUMBER_SWAP"]
 
@@ -85,23 +83,15 @@ def _read_csv(name: str) -> list[dict[str, str]]:
         return list(csv.DictReader(f))
 
 
-def _heldout_base() -> dict[str, int]:
-    """Run and claim totals for the held-out experiment, from the run log."""
-    if not RUNS_FILE.exists():
-        sys.exit(f"[error] {RUNS_FILE} not found; it is needed for the held-out claim total.")
-    with RUNS_FILE.open(encoding="utf-8") as f:
-        runs = [r for r in map(json.loads, f) if r.get("experiment") == HELDOUT_EXPERIMENT]
-    keys = {(r["model"], r["fixture_id"]) for r in runs}
-    shas = {r["git_sha"] for r in runs}
-    if not runs or len(keys) != len(runs) or len(shas) != 1 or any(r["dirty"] for r in runs):
-        sys.exit(
-            "[error] held-out runs must be clean, from one git sha, one per model and fixture."
-        )
-    statuses = [v["status"] for r in runs for v in r["verification"]]
+def _claims_base(name: str) -> dict[str, int]:
+    """Run and claim totals from an exported claims file."""
+    with (RESULTS_DIR / name).open(encoding="utf-8") as f:
+        runs = [json.loads(line) for line in f]
+    statuses = [c["verification"]["status"] for r in runs for c in r["claims"]]
     return {
         "total_runs": len(runs),
         "total_claims": len(statuses),
-        "flags": sum(s != "VERIFIED" for s in statuses),
+        "verified_claims": statuses.count("VERIFIED"),
     }
 
 
@@ -151,7 +141,11 @@ REVIEW_HEADER = [
 
 
 def _review_section(v1_mut: dict, v2_mut: dict) -> str:
-    v1_base, v2_base, held = v1_mut["base_stats"], v2_mut["base_stats"], _heldout_base()
+    v1_base = v1_mut["base_stats"]
+    v2_base = _claims_base("claims_dev_v2.jsonl")
+    held = _claims_base("claims_heldout_v2.jsonl")
+    if any(v2_base[k] != v2_mut["base_stats"][k] for k in v2_base):
+        sys.exit("[error] claims_dev_v2.jsonl does not match the base pool in mutation.json.")
     v1 = _review_stats(
         v1_base["total_claims"],
         v1_base["total_claims"] - v1_base["verified_claims"],
@@ -168,7 +162,7 @@ def _review_section(v1_mut: dict, v2_mut: dict) -> str:
     )
     ho = _review_stats(
         held["total_claims"],
-        held["flags"],
+        held["total_claims"] - held["verified_claims"],
         _read_csv("review_flagged_heldout.csv"),
         _read_csv("review_sample_heldout.csv"),
         "human_label",
@@ -216,7 +210,7 @@ def _review_section(v1_mut: dict, v2_mut: dict) -> str:
             f"| v2 dev | 20 | {v2_base['total_runs']} | {v2['claims']} | {v2['flags']} "
             f"| {v2['sample']} of {v2_base['verified_claims']} |",
             f"| v2 held-out | 10 | {held['total_runs']} | {ho['claims']} | {ho['flags']} "
-            f"| {ho['sample']} of {held['total_claims'] - held['flags']} |",
+            f"| {ho['sample']} of {held['verified_claims']} |",
             "",
             f"The held-out samples are small: {ho['flags']} flags and {ho['sample']} passed "
             "claims. One label changes the picture, so read these as counts, not rates.",
