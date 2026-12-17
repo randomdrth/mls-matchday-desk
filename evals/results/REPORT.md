@@ -57,7 +57,7 @@ Collisions: for 81 of 468 NUMBER mutations, the first replacement tried was alre
 |---|---|---|---|---|---|
 | NUMBER | 468 | 468 | 100.0% | 100.0% | 81 collisions |
 | NAME | 438 | 438 | 100.0% | 100.0% |  |
-| CONTEXT | 287 | 138 | 48.1% | 26.1% | window swaps are only partly expected to be caught (see MUTATIONS.md); most "at home" to "away from home" swaps were missed, which was not expected |
+| CONTEXT | 287 | 138 | 48.1% | 26.1% | window swaps are only partly expected to be caught (see MUTATIONS.md); every "at home" to "away from home" swap was missed, though a catch is expected on HOME_AWAY_RECORD claims |
 | CITATION | 470 | 470 | 100.0% | 100.0% |  |
 | UNSUPPORTED | 470 | 470 | 100.0% | 100.0% |  |
 | TEAM_SWAP | 69 | 0 | 0.0% | 0.0% | both names are fixture teams, so the NAME check passes |

@@ -28,7 +28,8 @@ OPERATORS = ["NUMBER", "NAME", "CONTEXT", "CITATION", "UNSUPPORTED", "TEAM_SWAP"
 NOTES = {
     "CONTEXT": (
         "window swaps are only partly expected to be caught (see MUTATIONS.md); "
-        'most "at home" to "away from home" swaps were missed, which was not expected'
+        'every "at home" to "away from home" swap was missed, though a catch is expected '
+        "on HOME_AWAY_RECORD claims"
     ),
     "TEAM_SWAP": "both names are fixture teams, so the NAME check passes",
     "NUMBER_SWAP": "both numbers are in the cited facts, so the NUMBER check passes",
