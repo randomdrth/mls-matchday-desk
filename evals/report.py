@@ -248,7 +248,8 @@ def _blind_spots(data: dict) -> str:
         [
             "## Known blind spots (v2)",
             "",
-            "All examples are from the held-out review CSVs.",
+            "All examples are from the held-out review CSVs. Candidate fixes for v3 "
+            "are in the [verifier backlog](../../docs/VERIFIER_BACKLOG.md).",
             "",
             "### Team and number binding",
             "",

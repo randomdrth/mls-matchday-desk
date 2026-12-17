@@ -65,7 +65,7 @@ Collisions: for 81 of 468 NUMBER mutations, the first replacement tried was alre
 
 ## Known blind spots (v2)
 
-All examples are from the held-out review CSVs.
+All examples are from the held-out review CSVs. Candidate fixes for v3 are in the [verifier backlog](../../docs/VERIFIER_BACKLOG.md).
 
 ### Team and number binding
 

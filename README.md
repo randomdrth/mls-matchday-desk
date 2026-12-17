@@ -92,7 +92,7 @@ Requires Python 3.11+, [uv](https://github.com/astral-sh/uv), and [Ollama](https
 ## Data
 
 Stats from [American Soccer Analysis](https://www.americansocceranalysis.com) via the
-[`itscalledsoccer`](https://github.com/American-Soccer-Analysis/itscalledsoccer) Python client (MIT license). Per-game stats cover 2025-26; head-to-head history goes back to 2013. Data is fetched locally and not redistributed.
+[`itscalledsoccer`](https://github.com/American-Soccer-Analysis/itscalledsoccer) Python client (MIT license). Per-game stats cover 2025-26; head-to-head history goes back to 2013. Raw ASA data is not redistributed. evals/results includes derived fact sentences cited by the evaluated claims, for reproducibility.
 
 ## Built with Claude Code
 

@@ -1,0 +1,76 @@
+# Verifier v3 backlog
+
+Candidates for verifier v3. None is built. Results for v2 are in [REPORT.md](../evals/results/REPORT.md). Mutation operators are defined in [MUTATIONS.md](../evals/MUTATIONS.md).
+
+## Evaluation rule
+
+v3 must be evaluated on a new held-out fixture set. The current one (`evals/fixtures_heldout.json`) has been inspected: its errors are listed below and will shape v3. Choose the new set before building v3, and exclude every dev and held-out fixture used so far. The current sets can still be used for development. The v2 numbers stay as reported.
+
+## Candidates
+
+Examples are quoted from the review CSVs in `evals/results/`. "Status" is the v2 verifier result.
+
+### 1. "Away from home" skips the location check
+
+The phrase contains both "home" and "away". The location check runs only when a claim has one or the other, so it never runs on this phrase. A claim that says "away from home" and cites a home record passes.
+
+- Original claim: "Colorado Rapids is 9 wins, 0 draws, and 3 losses at home in the regular season this year."
+- Mutated claim: "Colorado Rapids is 9 wins, 0 draws, and 3 losses away from home in the regular season this year."
+- Cited fact: "Colorado Rapids is 9 wins, 0 draws, 3 losses at home in MLS regular-season play this season (22 goals scored, 9 conceded in 12 matches)."
+- Status of the mutated claim: VERIFIED (should be flagged)
+- Source: `review_sample.csv`, run `e1843230`, claim C6. The CSV holds the original claim, which is correct. The error is injected.
+- How found: breaking down the CONTEXT mutation results by type. All 9 "at home" to "away from home" swaps passed, 7 of them on HOME_AWAY_RECORD claims, where a catch was expected. No unmutated claim with this error has been seen in the reviewed rows.
+
+### 2. "New York time" read as a team
+
+The NAME check matches "New York" to a team, so a time zone phrase is flagged when no New York team is in the fixture.
+
+- Claim: "The match kicks off in New York time for the regular season fixture."
+- Cited fact: "Orlando City SC host San Diego FC on September 5, 2026 at 7:30 PM ET."
+- Status: FAILED, names not tied to fixture: ['New York'] (false flag)
+- Source: `review_flagged_heldout.csv`, run `59f60a79`, claim C02.
+- How found: review of flagged claims, first in v1 and again in v2 on both the dev and held-out sets.
+
+### 3. Unsupported scope is caught only when it adds a number
+
+STREAK facts state no season or window. A claim that adds one is flagged only if the added scope contains a number the cited facts lack, such as a year or "last 5". The wording "this season" passes.
+
+- Missed claim: "The St. Louis City SC unbeaten run spans 15 games this season."
+- Cited fact: "St. Louis City SC is on a 15-game unbeaten run."
+- Status: VERIFIED (should be flagged)
+- Source: `review_sample_heldout.csv`, run `7f264786`, claim C02.
+
+Caught only because of the number:
+
+- Year: "St. Louis City SC has scored in 15 consecutive matches during the 2026 season." (`review_flagged_heldout.csv`, run `7f264786`, claim C03)
+- Window: "New York City FC has gone 4 matches without a win in their last 5." (`review_flagged.csv`, run `5eea029f`, claim C05)
+- How found: comparing flagged claims with the random sample of passed claims.
+
+### 4. TEAM_FORM facts lack the season year
+
+This is a gap in the fact, not in the verifier check. TEAM_FORM covers the last 5 matches but does not give their season. A true claim that names the season is flagged because the year is not in the cited fact.
+
+- Claim: "San Jose Earthquakes have suffered 3 losses in their last 5 games of the 2026 season."
+- Cited fact: "San Jose Earthquakes has gone 1 win, 1 draw, 3 losses with 8 goals scored and 13 conceded in their last 5 matches."
+- Status: FAILED, numbers not in cited facts: [2026.0] (false flag)
+- Source: `review_flagged.csv`, run `fa0db540`, claim C05.
+- How found: review of v2 flagged claims on the dev set. Three of the 8 false flags there have this cause.
+
+### 5. Team and number binding
+
+The verifier checks that each name and number is allowed. It does not check that a number belongs to the named team, player or field.
+
+Wrong team:
+
+- Claim: "Suárez has scored 2 goals in his last 5 appearances for D.C. United."
+- Cited fact: "Luis Suárez has scored 13 goals for Inter Miami CF this season (2 in his last 5 appearances)."
+- Status: VERIFIED (should be flagged)
+- Source: `review_sample_heldout.csv`, run `37544620`, claim C12.
+
+Wrong subject and window for the number:
+
+- Claim: "Chicago Fire FC has scored 13 goals in their last 5 appearances for the season."
+- Cited fact: "Hugo Cuypers has scored 13 goals for Chicago Fire FC this season (5 in his last 5 appearances)."
+- Status: VERIFIED in v1, and still VERIFIED when re-checked with v2 (should be flagged)
+- Source: `review_sample_v1.csv`, run `56424e2a`, claim C06. The v1 label is LLM-drafted and not confirmed.
+- How found: the mutation eval, then review of passed claims. v2 caught 0 of 69 TEAM_SWAP mutations and 0 of 365 NUMBER_SWAP mutations, both 0.0% recall.
