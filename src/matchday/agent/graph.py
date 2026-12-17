@@ -1,9 +1,12 @@
 """LangGraph agent graph for Matchday notes generation.
 
-Graph topology (loop=off, step 5):
+Graph topology:
     load_fixture -> plan -> retrieve -> draft -> verify -> human_review -> finalize
+                                                 ^    |
+                                                 |    v   (see route_after_verify)
+                                                 revise
 
-verify and human_review are passthrough stubs, wired fully in steps 6 and 9.
+human_review is a passthrough stub until the interrupt is wired.
 
 Usage::
 
@@ -32,9 +35,26 @@ from matchday.agent.nodes import (
     load_fixture,
     plan,
     retrieve,
+    revise,
     verify,
 )
 from matchday.agent.state import AgentState
+
+
+def route_after_verify(state: AgentState) -> str:
+    """Pick the node after verify: "revise" or "human_review".
+
+    Revise when the loop is on, a claim is not VERIFIED and rounds remain. Stop early
+    when the last round changed nothing: the next one would send the same prompt with
+    the same seed. Claims that still fail stay in the draft for the reviewer.
+    """
+    rounds = state.get("revise_count", 0)
+    if not state.get("loop") or rounds >= state.get("max_revise_rounds", 0):
+        return "human_review"
+    if rounds and not state.get("revise_changed"):
+        return "human_review"
+    rejected = any(r["status"] != "VERIFIED" for r in state.get("verification") or [])
+    return "revise" if rejected else "human_review"
 
 
 def build_graph() -> StateGraph:
@@ -45,6 +65,7 @@ def build_graph() -> StateGraph:
     g.add_node("retrieve", retrieve)
     g.add_node("draft", draft)
     g.add_node("verify", verify)
+    g.add_node("revise", revise)
     g.add_node("human_review", human_review)
     g.add_node("finalize", finalize)
 
@@ -56,7 +77,8 @@ def build_graph() -> StateGraph:
         lambda s: END if s.get("error") else "draft",
     )
     g.add_edge("draft", "verify")
-    g.add_edge("verify", "human_review")
+    g.add_conditional_edges("verify", route_after_verify, ["revise", "human_review"])
+    g.add_edge("revise", "verify")
     g.add_edge("human_review", "finalize")
     g.add_edge("finalize", END)
 
@@ -132,7 +154,7 @@ async def _make_mcp_search_fn(fixture_id: str):
 async def run_notes(
     fixture_id: str,
     model_role: str = "large",
-    loop: bool = False,
+    loop: bool | None = None,
     store=None,
     search_fn=None,
     runs_dir: Path | str = Path("runs"),
@@ -143,7 +165,7 @@ async def run_notes(
     Args:
         fixture_id: The game_id of the fixture.
         model_role: "small" or "large".
-        loop: Enable verify-revise loop (step 9; keep False for now).
+        loop: Verify-revise loop on or off. None uses LOOP_ENABLED from config.
         store: DataStore instance. Required in production.
         search_fn: Optional async search function (for tests). If None, uses MCP.
         runs_dir: Directory to write the run log.
@@ -175,7 +197,8 @@ async def run_notes(
     initial_state: AgentState = {
         "fixture_id": fixture_id,
         "model_role": model_role,
-        "loop": loop,
+        "loop": settings.loop_enabled if loop is None else loop,
+        "max_revise_rounds": settings.max_revise_rounds,
         "fixture": None,
         "angles": [],
         "retrieved_facts": [],
@@ -183,6 +206,9 @@ async def run_notes(
         "draft": None,
         "verification": None,
         "revise_count": 0,
+        "revise_changed": False,
+        "round_counts": [],
+        "revisions": [],
         "run_id": run_id,
         "parse_failures": 0,
         "node_timings": {},

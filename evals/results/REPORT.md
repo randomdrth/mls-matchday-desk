@@ -101,6 +101,10 @@ The NAME check matches "New York" to a team. This is a false flag.
 - Cited fact: "Orlando City SC host San Diego FC on September 5, 2026 at 7:30 PM ET."
 - Verifier: FAILED (names not tied to fixture: ['New York'])
 
+## Known issues
+
+- `parse_failures` is unreliable in run records written before the verify-revise loop was added (records without a `max_revise_rounds` field). It is always 0 there. The counter was updated on a copy of the agent state, so failures were never logged. Do not compare it with later runs.
+
 ## E5 Error attribution by stage
 
 *(Not yet run.)*

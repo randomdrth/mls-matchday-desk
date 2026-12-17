@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, TypedDict
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 # ---------------------------------------------------------------------------
 # LLM output schemas
@@ -40,6 +40,27 @@ class NotesDraft(BaseModel):
     claims: list[Claim]
 
 
+class RevisedClaim(BaseModel):
+    """The revise node's decision for one failed or unsupported claim."""
+
+    claim_id: str
+    action: Literal["fix", "drop"]
+    text: str  # ignored when action is "drop"
+    fact_ids: list[str]  # fact labels (F1, F2...)
+
+    @model_validator(mode="after")
+    def _fix_needs_text(self) -> RevisedClaim:
+        if self.action == "fix" and not self.text.strip():
+            raise ValueError("action 'fix' requires non-empty text")
+        return self
+
+
+class RevisionOutput(BaseModel):
+    """Structured output from the revise node: one entry per claim it was sent."""
+
+    revisions: list[RevisedClaim]
+
+
 # ---------------------------------------------------------------------------
 # LangGraph state
 # ---------------------------------------------------------------------------
@@ -50,6 +71,7 @@ class AgentState(TypedDict):
     fixture_id: str
     model_role: str  # "small" or "large"
     loop: bool
+    max_revise_rounds: int
 
     # Filled by load_fixture
     fixture: dict[str, Any] | None  # Fixture.model_dump(mode="json")
@@ -64,15 +86,18 @@ class AgentState(TypedDict):
     # Filled by draft
     draft: dict[str, Any] | None  # NotesDraft serialized
 
-    # Passthrough for verify / revise (filled in step 6)
+    # Filled by verify / revise
     verification: list[dict[str, Any]] | None
-    revise_count: int
+    revise_count: int  # revise rounds used
+    revise_changed: bool  # False when the last revise round changed no claim
+    round_counts: list[dict[str, Any]]  # RoundCounts serialized, one per verify call
+    revisions: list[dict[str, Any]]  # RevisionAction serialized
 
     # Run metadata (set at graph entry)
     run_id: str
     parse_failures: int
     node_timings: dict[str, float]
-    token_counts: list[dict[str, Any]]  # [{node, input_tokens, output_tokens}]
+    token_counts: list[dict[str, Any]]  # [{node, input_tokens, output_tokens}], one per LLM call
 
     # Set by retrieve if no facts found; causes graph to terminate before draft
     error: str | None

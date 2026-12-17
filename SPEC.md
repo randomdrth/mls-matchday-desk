@@ -215,7 +215,7 @@ load_fixture -> plan -> retrieve -> draft -> verify --(failures and rounds < 2 a
 - **retrieve (code):** `search_storylines` per angle via MCP. Dedupe. Cap total facts at 40.
 - **draft (LLM, structured output):** returns `NotesDraft`.
 - **verify (code):** see section 9.
-- **revise (LLM):** receives failed claims with reasons. Must fix or drop each one.
+- **revise (LLM):** receives only the FAILED and UNSUPPORTED claims with reasons, plus the labeled facts. Must fix or drop each one. Verified claims are never sent. Claims that still fail after the last round stay in the draft for the reviewer. The loop stops early when a round changes nothing, because the next round would send the same prompt. The loop is off by default (`LOOP_ENABLED`).
 - **human_review:** LangGraph `interrupt`. Resumed by API or CLI with approve, edit or reject.
 - **finalize (code):** renders Markdown notes, writes the run log, saves editor actions to the feedback table.
 - Checkpointer: SQLite saver (simple, survives restarts).

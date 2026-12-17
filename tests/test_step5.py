@@ -251,7 +251,7 @@ def _make_stub_draft(label_map: dict[str, str] | None = None):
 
 
 def run_async(coro):
-    return asyncio.get_event_loop().run_until_complete(coro)
+    return asyncio.run(coro)
 
 
 @pytest.fixture
@@ -321,7 +321,7 @@ def _run_smoke(tmp_runs):
         }
         return await graph.ainvoke(initial, config=config)
 
-    return asyncio.get_event_loop().run_until_complete(_run())
+    return asyncio.run(_run())
 
 
 def test_smoke_graph_runs(tmp_runs):
@@ -555,7 +555,7 @@ def _run_empty(tmp_runs):
         }
         return await graph.ainvoke(initial, config=config)
 
-    return asyncio.get_event_loop().run_until_complete(_run())
+    return asyncio.run(_run())
 
 
 def test_empty_retrieval_sets_error(tmp_runs):

@@ -30,8 +30,11 @@ from matchday.agent.prompts import (
     DRAFT_USER,
     PLAN_SYSTEM,
     PLAN_USER,
+    REVISE_SYSTEM,
+    REVISE_USER,
 )
-from matchday.agent.state import AgentState, NotesDraft, PlanOutput
+from matchday.agent.state import AgentState, NotesDraft, PlanOutput, RevisionOutput
+from matchday.tracking.runlog import ClaimContent, RevisionAction, RoundCounts
 
 _NY = zoneinfo.ZoneInfo("America/New_York")
 
@@ -74,30 +77,43 @@ def _facts_block(facts: list[dict], label_map: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
-def _record_usage(state: AgentState, node: str, raw_msg) -> None:
-    """Append token counts from raw AIMessage usage_metadata."""
+def _usage_entry(node: str, raw_msg, extra: dict[str, Any]) -> list[dict[str, Any]]:
+    """Token counts for one LLM call, from the raw AIMessage usage_metadata."""
     usage = getattr(raw_msg, "usage_metadata", None)
-    if usage:
-        state["token_counts"].append(
-            {
-                "node": node,
-                "input_tokens": usage.get("input_tokens", 0),
-                "output_tokens": usage.get("output_tokens", 0),
-            }
-        )
+    if not usage:
+        return []
+    return [
+        {
+            "node": node,
+            "input_tokens": usage.get("input_tokens", 0),
+            "output_tokens": usage.get("output_tokens", 0),
+            **extra,
+        }
+    ]
 
 
-async def _invoke_structured(llm, schema, messages, state: AgentState, node: str):
+def _add_timing(state: AgentState, node: str, elapsed: float) -> dict[str, float]:
+    """Node timings with elapsed added, so nodes that run once per round accumulate."""
+    timings = dict(state.get("node_timings") or {})
+    timings[node] = round(timings.get(node, 0.0) + elapsed, 3)
+    return timings
+
+
+async def _invoke_structured(llm, schema, messages, state: AgentState, node: str, **usage_extra):
     """Call LLM with structured output; retry once on parse failure.
 
-    Returns (parsed_object | None, raw_msg).
-    Sets state["parse_failures"] += 1 on two consecutive failures.
+    Returns (parsed_object | None, state_update). parsed is None after two
+    consecutive failures. The node must include state_update in its return value:
+    LangGraph does not keep changes made to the state object inside a node.
+    token_counts gets one entry per call, including a failed first attempt.
     """
+    parse_failures = state.get("parse_failures", 0)
     structured = llm.with_structured_output(schema, include_raw=True)
     result = await structured.ainvoke(messages)
     raw = result.get("raw")
     parsed = result.get("parsed")
     err = result.get("parsing_error")
+    usage = _usage_entry(node, raw, usage_extra)
 
     if err is not None or parsed is None:
         # Retry once with error appended
@@ -108,15 +124,38 @@ async def _invoke_structured(llm, schema, messages, state: AgentState, node: str
             )
         )
         result2 = await structured.ainvoke(messages + [retry_msg])
-        raw = result2.get("raw")
+        usage += _usage_entry(node, result2.get("raw"), usage_extra)
         parsed = result2.get("parsed")
         if result2.get("parsing_error") is not None or parsed is None:
-            state["parse_failures"] = state.get("parse_failures", 0) + 1
+            parse_failures += 1
             parsed = None
 
-    if raw:
-        _record_usage(state, node, raw)
-    return parsed, raw
+    return parsed, {
+        "token_counts": [*(state.get("token_counts") or []), *usage],
+        "parse_failures": parse_failures,
+    }
+
+
+def _unique_claim_ids(claims: list[dict]) -> list[dict]:
+    """Give every claim its own non-blank id. Ids that are already unique do not change.
+
+    Models sometimes repeat an id or leave it blank. Verification, revision and
+    rendering all look claims up by id.
+    """
+    taken = {c["claim_id"] for c in claims}
+    seen: set[str] = set()
+    out = []
+    for i, claim in enumerate(claims, start=1):
+        cid = claim["claim_id"]
+        if not cid.strip() or cid in seen:
+            base = cid if cid.strip() else f"C{i}"
+            cid, n = base, 2
+            while cid in taken:
+                cid, n = f"{base}-{n}", n + 1
+            taken.add(cid)
+        seen.add(cid)
+        out.append({**claim, "claim_id": cid})
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -175,7 +214,7 @@ async def plan(state: AgentState, config: RunnableConfig) -> dict:
         ),
     ]
 
-    parsed, raw = await _invoke_structured(llm, PlanOutput, messages, state, "plan")
+    parsed, llm_update = await _invoke_structured(llm, PlanOutput, messages, state, "plan")
 
     if parsed is None:
         # Fallback: minimal angles
@@ -191,7 +230,7 @@ async def plan(state: AgentState, config: RunnableConfig) -> dict:
     _log("plan", f"done in {elapsed}s -- {len(angles)} angles")
     timings = dict(state.get("node_timings") or {})
     timings["plan"] = elapsed
-    return {"angles": angles, "node_timings": timings}
+    return {"angles": angles, "node_timings": timings, **llm_update}
 
 
 # ---------------------------------------------------------------------------
@@ -309,7 +348,7 @@ async def draft(state: AgentState, config: RunnableConfig) -> dict:
         ),
     ]
 
-    parsed, raw = await _invoke_structured(llm, NotesDraft, messages, state, "draft")
+    parsed, llm_update = await _invoke_structured(llm, NotesDraft, messages, state, "draft")
 
     if parsed is None:
         # Fallback minimal draft
@@ -325,23 +364,27 @@ async def draft(state: AgentState, config: RunnableConfig) -> dict:
             claims.append(claim.model_copy(update={"fact_ids": mapped_ids}).model_dump())
         draft_dict = {
             "fixture_id": state["fixture_id"],
-            "claims": claims,
+            "claims": _unique_claim_ids(claims),
         }
 
     elapsed = round(time.monotonic() - t0, 3)
     _log("draft", f"done in {elapsed}s -- {len(draft_dict.get('claims', []))} claims")
     timings = dict(state.get("node_timings") or {})
     timings["draft"] = elapsed
-    return {"draft": draft_dict, "node_timings": timings}
+    return {"draft": draft_dict, "node_timings": timings, **llm_update}
 
 
 # ---------------------------------------------------------------------------
-# Passthrough nodes (filled in step 6 / step 9)
+# Nodes: verify, revise, human_review
 # ---------------------------------------------------------------------------
 
 
 async def verify(state: AgentState, config: RunnableConfig) -> dict:
-    """Verify each claim against its cited facts and the fixture."""
+    """Verify each claim against its cited facts and the fixture.
+
+    Runs once on the draft and once after each revise round. Adds one entry to
+    round_counts and fills status_after on that round's revisions.
+    """
     _log("verify", "start")
     t0 = time.monotonic()
 
@@ -361,22 +404,145 @@ async def verify(state: AgentState, config: RunnableConfig) -> dict:
     n_uns = sum(1 for r in results if r.status.value == "UNSUPPORTED")
     _log("verify", f"done in {elapsed}s -- verified={n_ok} failed={n_fail} unsupported={n_uns}")
 
-    timings = dict(state.get("node_timings") or {})
-    timings["verify"] = elapsed
+    round_no = state.get("revise_count", 0)
+    counts = RoundCounts(round=round_no, verified=n_ok, failed=n_fail, unsupported=n_uns)
+    status = {r.claim_id: r.status.value for r in results}
+    revisions = [
+        {**r, "status_after": status.get(r["claim_id"])}
+        if r["round"] == round_no and r["action"] not in ("drop", "ignored")
+        else r
+        for r in state.get("revisions") or []
+    ]
     return {
         "verification": [r.model_dump() for r in results],
-        "node_timings": timings,
+        "round_counts": [*(state.get("round_counts") or []), counts.model_dump()],
+        "revisions": revisions,
+        "node_timings": _add_timing(state, "verify", elapsed),
     }
 
 
+def _rejected_claims_block(
+    claims: list[dict], results: dict[str, dict], label_map: dict[str, str]
+) -> str:
+    """Format rejected claims with their reasons, citing facts by label."""
+    id_to_label = {v: k for k, v in label_map.items()}
+    blocks = []
+    for c in claims:
+        cites = ", ".join(id_to_label.get(fid, fid) for fid in c["fact_ids"]) or "none"
+        result = results[c["claim_id"]]
+        errors = ", ".join(result["error_types"])
+        blocks.append(
+            f"claim_id: {c['claim_id']}\n"
+            f"text: {c['text']}\n"
+            f"fact_ids: {cites}\n"
+            f"rejected because: {errors}: {result['reason']}"
+        )
+    return "\n\n".join(blocks)
+
+
 async def revise(state: AgentState, config: RunnableConfig) -> dict:
-    """Passthrough: will be implemented in step 6."""
-    _log("revise", "passthrough")
-    return {"revise_count": state.get("revise_count", 0) + 1}
+    """LLM: fix or drop each claim that is not VERIFIED.
+
+    The model sees only the rejected claims and the labeled facts. Verified claims
+    are never sent, and code applies the result, so they cannot change. A rejected
+    claim leaves the draft only when the model drops it, and every drop is recorded.
+    """
+    round_no = state.get("revise_count", 0) + 1
+    _log("revise", f"start round {round_no} (LLM call)")
+    t0 = time.monotonic()
+    llm = config["configurable"]["llm"]
+    team_names = config["configurable"].get("team_names", {})
+    fixture = state["fixture"]
+    label_map = state.get("label_map") or {}
+
+    results = {r["claim_id"]: r for r in state["verification"]}
+    claims = state["draft"]["claims"]
+    rejected = {c["claim_id"]: c for c in claims if results[c["claim_id"]]["status"] != "VERIFIED"}
+
+    messages = [
+        SystemMessage(content=REVISE_SYSTEM),
+        HumanMessage(
+            content=REVISE_USER.format(
+                home_team=team_names.get(fixture["home_team_id"], fixture["home_team_id"]),
+                away_team=team_names.get(fixture["away_team_id"], fixture["away_team_id"]),
+                kickoff=_kickoff_ny(fixture),
+                facts_block=_facts_block(state.get("retrieved_facts") or [], label_map),
+                rejected_claims=_rejected_claims_block(list(rejected.values()), results, label_map),
+            )
+        ),
+    ]
+    parsed, llm_update = await _invoke_structured(
+        llm, RevisionOutput, messages, state, "revise", round=round_no
+    )
+
+    # First entry per sent claim wins; anything else is recorded but not applied.
+    decisions: dict[str, tuple[str, ClaimContent]] = {}
+    actions: list[RevisionAction] = []
+    for rev in parsed.revisions if parsed else []:
+        content = ClaimContent(
+            text=rev.text, fact_ids=[label_map.get(fid, fid) for fid in rev.fact_ids]
+        )
+        if rev.claim_id in rejected and rev.claim_id not in decisions:
+            decisions[rev.claim_id] = (rev.action, content)
+        else:
+            actions.append(
+                RevisionAction(
+                    round=round_no,
+                    claim_id=rev.claim_id,
+                    action="ignored",
+                    before=None,
+                    after=content if rev.action == "fix" else None,
+                    status_before=results.get(rev.claim_id, {}).get("status"),
+                    status_after=None,
+                )
+            )
+
+    new_claims: list[dict] = []
+    changed = False
+    for claim in claims:
+        cid = claim["claim_id"]
+        if cid not in rejected:
+            new_claims.append(claim)
+            continue
+        before = ClaimContent(text=claim["text"], fact_ids=claim["fact_ids"])
+        no_decision = ("parse_failure" if parsed is None else "no_response", before)
+        action, content = decisions.get(cid, no_decision)
+        after = None if action == "drop" else content
+        if after is not None:
+            new_claims.append({**claim, **after.model_dump()})
+        changed = changed or after != before
+        actions.append(
+            RevisionAction(
+                round=round_no,
+                claim_id=cid,
+                action=action,
+                before=before,
+                after=after,
+                status_before=results[cid]["status"],
+                reason_before=results[cid]["reason"],
+                status_after=None,  # filled by the next verify
+            )
+        )
+
+    elapsed = round(time.monotonic() - t0, 3)
+    n_drop = len(claims) - len(new_claims)
+    _log(
+        "revise",
+        f"round {round_no} done in {elapsed}s -- sent={len(rejected)} dropped={n_drop} "
+        f"changed={changed}" + (" (parse failure)" if parsed is None else ""),
+    )
+    return {
+        "draft": {**state["draft"], "claims": new_claims},
+        "revise_count": round_no,
+        "revise_changed": changed,
+        "revisions": [*(state.get("revisions") or []), *(a.model_dump() for a in actions)],
+        "node_timings": _add_timing(state, "revise", elapsed),
+        **llm_update,
+    }
 
 
 async def human_review(state: AgentState, config: RunnableConfig) -> dict:
-    """Passthrough interrupt point: will be wired in step 9.
+    """Passthrough interrupt point: will be wired in step 9b.
 
     For now, auto-approves when reached.
     """
@@ -486,6 +652,10 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
         retrieved_facts=state.get("retrieved_facts") or [],
         fixture_header=fh,
         experiment=config["configurable"].get("experiment"),
+        max_revise_rounds=state.get("max_revise_rounds"),
+        rounds_used=state.get("revise_count", 0),
+        round_counts=state.get("round_counts") or [],
+        revisions=state.get("revisions") or [],
     )
     write_run(record, runs_dir)
 

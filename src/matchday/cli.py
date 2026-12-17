@@ -51,11 +51,17 @@ def facts(fixture_id: str) -> None:
 def notes(
     fixture_id: str,
     model: str = typer.Option("small", help="Model size: small or large"),
-    loop: bool = typer.Option(False, help="Enable verify-revise loop"),
+    loop: bool | None = typer.Option(
+        None,
+        "--loop/--no-loop",
+        help="Verify-revise loop on or off (default: LOOP_ENABLED)",
+        show_default=False,
+    ),
 ) -> None:
     """Draft pregame match notes for a fixture."""
     from matchday.agent.graph import run_notes
 
+    loop = settings.loop_enabled if loop is None else loop
     typer.echo(f"[matchday] notes: fixture={fixture_id} model={model} loop={loop}")
     store = DataStore.from_parquet(settings.data_dir)
     runs_dir = Path("runs")
@@ -94,6 +100,17 @@ def notes(
         f"tokens_in={total_in} tokens_out={total_out} "
         f"parse_failures={parse_failures}"
     )
+
+    if loop:
+        revisions = result.get("revisions", [])
+        dropped = [r for r in revisions if r["action"] == "drop"]
+        last = result["round_counts"][-1]
+        typer.echo(
+            f"[revise] rounds={result['revise_count']} dropped={len(dropped)} "
+            f"still_failing={last['failed'] + last['unsupported']}"
+        )
+        for r in dropped:
+            typer.echo(f"[dropped] {r['claim_id']}: {r['before']['text']}")
 
     # Save Markdown to runs/
     notes_text = result.get("final_notes", "")

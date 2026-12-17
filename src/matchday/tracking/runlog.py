@@ -7,7 +7,7 @@ import uuid
 import zoneinfo
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -73,6 +73,41 @@ def _git_dirty() -> bool:
         return False
 
 
+class RoundCounts(BaseModel):
+    """Verification totals after one verify call. Round 0 is the original draft."""
+
+    round: int
+    verified: int
+    failed: int
+    unsupported: int
+
+
+class ClaimContent(BaseModel):
+    """The parts of a claim that a revision can change."""
+
+    text: str
+    fact_ids: list[str]
+
+
+class RevisionAction(BaseModel):
+    """What one revise round did with one claim.
+
+    fix, drop: the model's decision.
+    no_response: the model returned nothing for the claim; the original is kept.
+    parse_failure: the model's output failed validation twice; the original is kept.
+    ignored: the model returned an id it was not sent, or repeated one; not applied.
+    """
+
+    round: int
+    claim_id: str
+    action: Literal["fix", "drop", "no_response", "parse_failure", "ignored"]
+    before: ClaimContent | None  # None when ignored
+    after: ClaimContent | None  # None when dropped; the proposed content when ignored
+    status_before: str | None
+    reason_before: str = ""
+    status_after: str | None  # None when dropped or ignored
+
+
 class RunRecord(BaseModel):
     """Schema for one JSONL line in runs/."""
 
@@ -86,13 +121,19 @@ class RunRecord(BaseModel):
     git_sha: str = Field(default_factory=_git_sha)
     dirty: bool = Field(default_factory=_git_dirty)
     node_timings: dict[str, float]  # node_name -> seconds
-    token_counts: list[dict[str, Any]]  # [{node, input_tokens, output_tokens}]
+    token_counts: list[
+        dict[str, Any]
+    ]  # one per LLM call: {node, input_tokens, output_tokens}, plus round on revise
     parse_failures: int
     claims: list[dict[str, Any]]  # NotesDraft claims serialized
     verification: list[dict[str, Any]] = []  # ClaimResult serialized
     retrieved_facts: list[dict[str, Any]] = []  # all facts shown to the agent (SPEC 18 rule 4)
     fixture_header: FixtureHeader | None = None  # SPEC 18 rule 4: render header without data/
     experiment: str | None = None  # e.g. "mutation_base"
+    max_revise_rounds: int | None = None  # None in records written before the loop existed
+    rounds_used: int = 0
+    round_counts: list[RoundCounts] = []
+    revisions: list[RevisionAction] = []
 
 
 def write_run(record: RunRecord, runs_dir: Path | str = Path("runs")) -> Path:

@@ -286,6 +286,19 @@ def _blind_spots(data: dict) -> str:
     )
 
 
+def _known_issues() -> str:
+    return "\n".join(
+        [
+            "## Known issues",
+            "",
+            "- `parse_failures` is unreliable in run records written before the verify-revise "
+            "loop was added (records without a `max_revise_rounds` field). It is always 0 there. "
+            "The counter was updated on a copy of the agent state, so failures were never "
+            "logged. Do not compare it with later runs.",
+        ]
+    )
+
+
 def _e4_placeholder() -> str:
     return "\n".join(
         [
@@ -321,6 +334,8 @@ def build_report() -> str:
         sections.append("## E3 Verifier mutation recall\n\n*(Not yet run.)*")
     sections.append("")
 
+    sections.append(_known_issues())
+    sections.append("")
     sections.append("## E5 Error attribution by stage\n\n*(Not yet run.)*")
     sections.append("")
     sections.append("## E2 Golden Q&A\n\n*(Not yet run.)*")

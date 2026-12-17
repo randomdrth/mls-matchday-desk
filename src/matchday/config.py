@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +20,10 @@ class Settings(BaseSettings):
     embed_model: str = "nomic-embed-text"
     model_think: bool = False
     num_ctx: int = 8192
+
+    # Verify-revise loop (off until the 2x2 experiment shows it helps)
+    loop_enabled: bool = False
+    max_revise_rounds: int = Field(default=2, ge=0)
 
     # Database
     database_url: str = "postgresql://matchday:matchday@localhost:5433/matchday"
