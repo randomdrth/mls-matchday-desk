@@ -72,5 +72,5 @@ Wrong subject and window for the number:
 - Claim: "Chicago Fire FC has scored 13 goals in their last 5 appearances for the season."
 - Cited fact: "Hugo Cuypers has scored 13 goals for Chicago Fire FC this season (5 in his last 5 appearances)."
 - Status: VERIFIED in v1, and still VERIFIED when re-checked with v2 (should be flagged)
-- Source: `review_sample_v1.csv`, run `56424e2a`, claim C06. The v1 label is LLM-drafted and not confirmed.
+- Source: `review_sample_v1.csv`, run `56424e2a`, claim C06. The v1 label is LLM-drafted. The author confirmed this example as a real error.
 - How found: the mutation eval, then review of passed claims. v2 caught 0 of 69 TEAM_SWAP mutations and 0 of 365 NUMBER_SWAP mutations, both 0.0% recall.
