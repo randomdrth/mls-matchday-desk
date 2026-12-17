@@ -75,4 +75,11 @@ Wrong subject and window for the number:
 - Source: `review_sample_v1.csv`, run `56424e2a`, claim C06. The v1 label is LLM-drafted. The author confirmed this example as a real error.
 - How found: the mutation eval, then review of passed claims. v2 caught 0 of 69 TEAM_SWAP mutations and 0 of 365 NUMBER_SWAP mutations, both 0.0% recall.
 
-A pattern scan of all 711 v2 VERIFIED claims found one binding error (Suárez credited to D.C. United) and none of the other checked shapes (player stat without player, wrong last-5 number, W-D-L order, scored/conceded swap, points). These pattern checks are a starting point for v3 binding.
+A pattern scan of all 711 v2 VERIFIED claims found one binding error (Suárez credited to D.C. United) and none of the other checked shapes (player stat without player, wrong last-5 number, W-D-L order, scored/conceded swap, points). These pattern checks are a starting point for v3 binding. The scan is [evals/scan_binding.py](../evals/scan_binding.py).
+
+The scan does not parse counts in verb form. Reading the claims turned up one error it misses:
+
+- Claim: "Austin FC is on a 6-match winless streak and has lost all 4 of their away games this season."
+- Cited fact: "Austin FC is 0 wins, 2 draws, 2 losses away from home in MLS regular-season play this season (7 goals scored, 10 conceded in 4 matches)."
+- Status: VERIFIED (should be flagged). Austin lost 2 of the 4 and drew 2.
+- Source: `claims_dev_v2.jsonl`, run `23a46b3b`, claim C9. Not yet confirmed by the author.

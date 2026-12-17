@@ -16,13 +16,13 @@ Every flagged claim was labeled, plus a random sample of claims that passed.
 - Unsupported addition: the claim adds scope its cited facts do not state, such as "in the 2026 season" on a streak.
 - Sampled miss: a claim in the passed sample that should have been flagged.
 
-Labels: v2 uses `human_label`. An LLM drafted those labels and the author confirmed them. v1 uses `claude_label`, which is LLM-drafted and not confirmed.
+Labels: v2 uses `human_label`. An LLM drafted those labels and the author confirmed them. v1 uses `claude_label`. v1 labels are LLM-drafted and not confirmed, except one row the author confirmed (the Cuypers example).
 
 ### v1 vs v2, dev set
 
 | Verifier | Labels | Total claims | Flags | False flags | Real errors | Unsupported additions | Sampled misses |
 |---|---|---|---|---|---|---|---|
-| v1 | claude_label (not confirmed) | 476 | 92 | 85 | 1 | 6 | 3 of 30 (2 wrong, 1 unsupported, 1 unresolved) |
+| v1 | claude_label (not confirmed, except one row) | 476 | 92 | 85 | 1 | 6 | 3 of 30 (2 wrong, 1 unsupported, 1 unresolved) |
 | v2 | human_label (confirmed) | 486 | 16 | 8 | 2 | 6 | 2 of 30 (0 wrong, 2 unsupported) |
 
 v1 and v2 were scored on separate drafts of the same 20 fixtures, so the claims differ. v2 was built after reviewing v1 flags on this set. The held-out set is the fairer test.

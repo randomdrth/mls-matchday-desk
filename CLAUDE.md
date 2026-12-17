@@ -28,6 +28,7 @@ uv run uvicorn matchday.api.app:app --reload
 uv run python evals/run_experiment.py
 uv run python evals/export_claims.py      # runs/ -> evals/results/claims_*.jsonl
 uv run python evals/report.py             # reads only evals/results/
+uv run python evals/scan_binding.py       # binding error scan, reads only evals/results/
 ```
 Keep this list current when commands change.
 

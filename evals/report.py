@@ -185,12 +185,13 @@ def _review_section(v1_mut: dict, v2_mut: dict) -> str:
             "- Sampled miss: a claim in the passed sample that should have been flagged.",
             "",
             "Labels: v2 uses `human_label`. An LLM drafted those labels and the author "
-            "confirmed them. v1 uses `claude_label`, which is LLM-drafted and not confirmed.",
+            "confirmed them. v1 uses `claude_label`. v1 labels are LLM-drafted and not confirmed, "
+            "except one row the author confirmed (the Cuypers example).",
             "",
             "### v1 vs v2, dev set",
             "",
             *REVIEW_HEADER,
-            _review_row("v1", "claude_label (not confirmed)", v1),
+            _review_row("v1", "claude_label (not confirmed, except one row)", v1),
             _review_row("v2", "human_label (confirmed)", v2),
             "",
             "v1 and v2 were scored on separate drafts of the same 20 fixtures, so the claims "
