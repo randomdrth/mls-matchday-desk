@@ -135,6 +135,7 @@ Every pregame fact for fixture F uses only games with `date_time_utc < F.kickoff
 
 ### 5.5 Fixture sets
 - **Eval set:** 20 fixtures from the 2026 regular season where both teams have at least 8 prior 2026 games. Fixed seed 42. Saved to `evals/fixtures.json` so every run uses the same set.
+- **Experiment set:** 20 other fixtures under the same rule, seed 44, excluding the eval, demo and held-out sets. Saved to `evals/fixtures_experiment.json` and used only for E4.
 - **Demo set:** 3 fixtures, including the latest knockout game in the cache.
 
 ---
@@ -282,10 +283,11 @@ Known limitation, documented in the README: the verifier catches surface-checkab
 - Metrics: recall per error type (mutations caught) and false-flag rate on unmutated verified claims.
 
 **E4. The main experiment (2x2)**
-- Conditions: {MODEL_SMALL, MODEL_LARGE} x {loop off, loop on}, on the 20 eval fixtures.
+- The full design, metric formulas and the definition of "match" are in `evals/EXPERIMENT.md`, committed before any E4 run.
+- Conditions: {MODEL_SMALL, MODEL_LARGE} x {loop off, loop on}, on 20 new fixtures (`evals/fixtures_experiment.json`, seed 44). The dev and held-out sets shaped the verifier and the prompts, so E4 does not use them.
 - Per condition: error rate in the final draft (FAILED + UNSUPPORTED claims over all claims), **verified claims per note**, claims dropped by revision, schema parse failure rate, latency per note, tokens per note.
 - Verified claims per note is required so the loop cannot "win" by dropping everything.
-- One run per condition is acceptable. If time allows, a second seed to show variance.
+- Two repeats per condition (model seeds 42 and 43), 160 runs in total.
 
 **E5. Error attribution by stage**
 For every FAILED or UNSUPPORTED claim in E4, assign the stage from the trace:
@@ -404,7 +406,7 @@ Each step ends with tests passing and one commit. **CHECKPOINT** means stop and 
 | 12 | README + demo script | README matches results exactly. **CHECKPOINT** |
 | 13 | Static demo site: export run records to static HTML (pick a fixture, claims colored by verification status, click a claim to see its cited facts, eval tables), published with GitHub Pages and linked from the README | site loads in a private browser window. **CHECKPOINT** |
 
-Runtime estimate for E4: 20 fixtures x 4 conditions = 80 runs. Measure the first few and extrapolate before launching all of them.
+Runtime estimate for E4: 20 fixtures x 4 conditions x 2 repeats = 160 runs. The runner prints a projection after the first 2 runs of each chunk.
 
 ---
 

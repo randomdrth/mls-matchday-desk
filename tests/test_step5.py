@@ -438,6 +438,13 @@ def test_get_chat_model_reasoning_false_when_model_think_false():
         assert captured.get("reasoning") is True
 
 
+def test_get_chat_model_passes_seed():
+    from matchday.agent.llm import get_chat_model
+
+    assert get_chat_model("small").seed == 42
+    assert get_chat_model("small", seed=43).seed == 43
+
+
 def test_runrecord_schema():
     """RunRecord validates correctly with all required fields."""
     record = RunRecord(

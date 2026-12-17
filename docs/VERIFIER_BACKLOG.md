@@ -4,7 +4,7 @@ Candidates for verifier v3. None is built. Results for v2 are in [REPORT.md](../
 
 ## Evaluation rule
 
-v3 must be evaluated on a new held-out fixture set. The current one (`evals/fixtures_heldout.json`) has been inspected: its errors are listed below and will shape v3. Choose the new set before building v3, and exclude every dev and held-out fixture used so far. The current sets can still be used for development. The v2 numbers stay as reported.
+v3 must be evaluated on a new held-out fixture set. The current one (`evals/fixtures_heldout.json`) has been inspected: its errors are listed below and will shape v3. Choose the new set before building v3, and exclude every dev, held-out and experiment (`evals/fixtures_experiment.json`) fixture used so far. The current sets can still be used for development. The v2 numbers stay as reported.
 
 ## Candidates
 

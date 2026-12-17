@@ -46,7 +46,7 @@ def stub_agent(claims: list[Claim] = CLAIMS, search=_stub_search) -> None:
 
         return search, cleanup
 
-    llm.get_chat_model = lambda role: ScriptedLLM(claims)
+    llm.get_chat_model = lambda role, seed: ScriptedLLM(claims)
     graph._make_mcp_search_fn = make_search
 
 

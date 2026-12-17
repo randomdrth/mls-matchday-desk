@@ -183,6 +183,7 @@ async def run_notes(
     search_fn=None,
     runs_dir: Path | str = Path("runs"),
     experiment: str | None = None,
+    seed: int | None = None,
 ) -> dict[str, Any]:
     """Run the notes-generation graph for one fixture, up to human review.
 
@@ -196,16 +197,19 @@ async def run_notes(
         store: DataStore instance. Required in production.
         search_fn: Optional async search function (for tests). If None, uses MCP.
         runs_dir: Directory to write the run log.
+        experiment: Tag saved in the run record.
+        seed: Model seed. None uses DEFAULT_SEED.
 
     Returns the AgentState dict. "final_notes" is None while the run awaits review.
     """
-    from matchday.agent.llm import get_chat_model
+    from matchday.agent.llm import DEFAULT_SEED, get_chat_model, model_tag
     from matchday.config import settings
 
     run_id = str(uuid.uuid4())
 
     # Set up the LLM
-    llm = get_chat_model(model_role)
+    seed = DEFAULT_SEED if seed is None else seed
+    llm = get_chat_model(model_role, seed=seed)
 
     # Set up search_fn (MCP or injected)
     cleanup = None
@@ -238,6 +242,8 @@ async def run_notes(
             "think": settings.model_think,
             "num_ctx": settings.num_ctx,
             "experiment": experiment,
+            "seed": seed,
+            "model_tag": model_tag(model_role),
         },
         "review_enabled": review,
         "review": None,

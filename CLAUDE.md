@@ -26,8 +26,10 @@ uv run matchday review <run_id> [--approve | --reject] [--edit CLAIM_ID "new tex
 uv run matchday review <run_id> --interactive  # the only mode that prompts
 uv run matchday-mcp                       # MCP server, stdio
 uv run uvicorn matchday.api.app:app --reload
-uv run python evals/run_experiment.py
-uv run python evals/export_claims.py      # runs/ -> evals/results/claims_*.jsonl
+uv run python evals/run_experiment.py --tag e4_small_loopoff_s42  # one E4 chunk, 20 runs; see evals/EXPERIMENT.md
+uv run python evals/export_claims.py      # runs/ -> evals/results/claims_*.jsonl (dev and held-out)
+uv run python evals/export_claims.py --experiment e4  # needs all 160 E4 runs
+uv run python evals/make_review_e4.py     # claims_e4.jsonl -> review_e4_*.csv, never overwrites
 uv run python evals/report.py             # reads only evals/results/
 uv run python evals/scan_binding.py       # binding error scan, reads only evals/results/
 ```
@@ -75,7 +77,7 @@ Keep this list current when commands change.
 ## Logging and evals
 - Every agent run appends one JSONL record to `runs/` (schema in `tracking/runlog.py`). Eval tables are computed from these logs only.
 - Log token counts per LLM call from the model's usage metadata, plus node timings.
-- Eval fixture set lives in `evals/fixtures.json` (seed 42). Do not regenerate it once created.
+- Eval fixture set lives in `evals/fixtures.json` (seed 42). Do not regenerate it once created. The same holds for `evals/fixtures_heldout.json` (seed 43) and `evals/fixtures_experiment.json` (seed 44).
 - `evals/report.py` writes `evals/results/REPORT.md`. README numbers must match it exactly.
 
 ## Testing expectations

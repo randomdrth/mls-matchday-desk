@@ -23,10 +23,18 @@ from langchain_ollama import ChatOllama
 
 from matchday.config import settings
 
+DEFAULT_SEED = 42
+
+
+def model_tag(role: Literal["small", "large"]) -> str:
+    """Ollama tag for a role."""
+    return settings.model_small if role == "small" else settings.model_large
+
 
 def get_chat_model(
     role: Literal["small", "large"],
     provider: str = "ollama",
+    seed: int = DEFAULT_SEED,
 ) -> ChatOllama:
     """Return a configured chat model for the given role.
 
@@ -34,14 +42,14 @@ def get_chat_model(
         role: "small" or "large" -- maps to MODEL_SMALL / MODEL_LARGE in .env.
         provider: "ollama" (default), "anthropic", or "openai".
                   Anthropic and OpenAI require their SDKs and API keys.
+        seed: Sampling seed. Ollama only; the other providers ignore it.
     """
     if provider == "ollama":
-        tag = settings.model_small if role == "small" else settings.model_large
         return ChatOllama(
-            model=tag,
+            model=model_tag(role),
             num_ctx=settings.num_ctx,
             temperature=0,
-            seed=42,
+            seed=seed,
             reasoning=settings.model_think,
             base_url=settings.ollama_base_url,
         )

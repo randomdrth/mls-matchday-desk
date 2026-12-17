@@ -195,6 +195,8 @@ class RunRecord(BaseModel):
     retrieved_facts: list[dict[str, Any]] = []  # all facts shown to the agent (SPEC 18 rule 4)
     fixture_header: FixtureHeader | None = None  # SPEC 18 rule 4: render header without data/
     experiment: str | None = None  # e.g. "mutation_base"
+    seed: int | None = None  # None in records written before it was logged
+    model_tag: str | None = None  # e.g. "qwen3.5:4b"; None in older records
     max_revise_rounds: int | None = None  # None in records written before the loop existed
     rounds_used: int = 0
     round_counts: list[RoundCounts] = []
