@@ -68,13 +68,22 @@ Label the final claim: the revised text and facts if they are filled in, otherwi
 
 ## Definition of "match"
 
-Small with the loop matches large without it if all three hold in both repeats:
+Small with the loop matches large without it if all three conditions hold. Conditions 1 and 2 must hold in each repeat. Condition 3 pools both repeats.
 
 1. Its checker error rate is no higher.
 2. Its verified claims per note are at most 1 lower.
-3. At most 1 in 10 of its loop fixes (FAILED or UNSUPPORTED to VERIFIED) is labeled by the author as still wrong or unsupported (MISS or MISS_MINOR).
+3. At most 1 in 10 of its distinct loop fixes (FAILED or UNSUPPORTED to VERIFIED) is labeled by the author as still wrong or unsupported (MISS or MISS_MINOR).
 
-Each repeat is checked on its own, and every row counts, including rows that share a `label_group`. With fewer than 10 fixes in a repeat, one bad fix fails condition 3. With no fixes, condition 3 holds but shows nothing, and the report must say so. If any condition fails in either repeat, the result is "does not match".
+For condition 3, take the `small_loopon` rows of `review_e4_fixed.csv` from both repeats and count each `label_group` once. With fewer than 10 distinct fixes, condition 3 is "too few fixes to judge".
+
+| Condition 3 | Conditions 1 and 2 | Overall result |
+|---|---|---|
+| Too few fixes to judge | any | inconclusive on truth |
+| Holds | both hold in both repeats | match |
+| Holds | either fails in either repeat | does not match |
+| Fails | any | does not match |
+
+The report always shows the result of each condition next to the overall result, including when the overall result is "inconclusive on truth".
 
 Error counts from the sampled VERIFIED claims are reported per condition as descriptive only. Ten claims per condition are too few for a statistical comparison. No significance tests are planned.
 
