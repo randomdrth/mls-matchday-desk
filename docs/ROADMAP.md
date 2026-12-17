@@ -19,7 +19,7 @@ SPEC.md steps 7 to 13: mutation eval, pgvector, revise loop and human review, th
 
 ## Phase 3: depth
 - **A second league.** The data source also covers NWSL. Should need config and a cache run, not code changes.
-- **Salience learned from editor feedback.** Use saved approve, edit, drop and reject actions to learn which fact types editors keep, and compare with the hand-set formulas.
+- **Salience learned from editor feedback.** Use saved approve, edit, drop and reject actions to learn which fact types editors keep, and compare with the hand-set formulas. Exclude rows in `runs/feedback.jsonl` with reviewer `smoke_test`: they come from testing the tool, not from editorial judgment.
 - **Claim-to-fact binding in the verifier.** Check that each number belongs to the right field and subject, not only that it appears in the cited facts. This and the other verifier v3 candidates, with examples, are in [VERIFIER_BACKLOG.md](VERIFIER_BACKLOG.md).
 
 ## Phase 4: write it up

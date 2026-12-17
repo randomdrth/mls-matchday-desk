@@ -170,6 +170,7 @@ def review(
         [], "--drop", metavar="CLAIM_ID", help="Remove a claim (repeatable)"
     ),
     interactive: bool = typer.Option(False, "--interactive", help="Prompt for each claim"),
+    reviewer: str = typer.Option("unspecified", "--reviewer", help="Name saved with the feedback"),
 ) -> None:
     """Review a draft that is awaiting review.
 
@@ -183,9 +184,11 @@ def review(
         _invalid_flags("--interactive cannot be combined with other actions")
     if approve and reject:
         _invalid_flags("--approve cannot be combined with --reject")
+    if not reviewer.strip():
+        _invalid_flags("--reviewer is blank")
     if not interactive:
         decision = "approve" if approve else "reject" if reject else None
-        _submit_review(run_id, decision, edit, drop)
+        _submit_review(run_id, decision, edit, drop, reviewer)
         return
 
     try:
@@ -195,10 +198,10 @@ def review(
         raise typer.Exit(1)
     edits, drops = _prompt_claims(state)
     if edits or drops:
-        _submit_review(run_id, None, edits, drops)
+        _submit_review(run_id, None, edits, drops, reviewer)
     answer = _ask("[a]pprove, [r]eject or [l]ater", "arl")
     if answer != "l":
-        _submit_review(run_id, "approve" if answer == "a" else "reject", [], [])
+        _submit_review(run_id, "approve" if answer == "a" else "reject", [], [], reviewer)
 
 
 def _invalid_flags(message: str) -> NoReturn:
@@ -206,7 +209,9 @@ def _invalid_flags(message: str) -> NoReturn:
     raise typer.Exit(2)
 
 
-def _submit_review(run_id: str, decision: str | None, edits: list[tuple], drops: list[str]) -> None:
+def _submit_review(
+    run_id: str, decision: str | None, edits: list[tuple], drops: list[str], reviewer: str
+) -> None:
     """Send one review to the graph and print the result. Exits on an invalid review."""
     from pydantic import ValidationError
 
@@ -223,6 +228,7 @@ def _submit_review(run_id: str, decision: str | None, edits: list[tuple], drops:
             decision=decision,
             edits=[ClaimEdit(claim_id=cid, text=text) for cid, text in edits],
             drops=drops,
+            reviewer=reviewer,
         )
     except ValidationError as exc:
         _invalid_flags(exc.errors()[0]["msg"])

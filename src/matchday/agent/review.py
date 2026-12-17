@@ -32,6 +32,7 @@ class ReviewRequest(BaseModel):
     decision: Literal["approve", "reject"] | None = None
     edits: list[ClaimEdit] = []
     drops: list[str] = []
+    reviewer: str = "unspecified"
 
     @model_validator(mode="after")
     def _check(self) -> ReviewRequest:
@@ -46,6 +47,8 @@ class ReviewRequest(BaseModel):
         for e in self.edits:
             if not e.text.strip():
                 raise ValueError(f"edit for claim {e.claim_id} has no text")
+        if not self.reviewer.strip():
+            raise ValueError("reviewer is blank")
         return self
 
 
@@ -107,6 +110,7 @@ def apply_review(
                     for fid in claim["fact_ids"]
                 ],
                 timestamp=now,
+                reviewer=request.reviewer,
             )
         )
 

@@ -166,6 +166,27 @@ def _unique_claim_ids(claims: list[dict]) -> list[dict]:
     return out
 
 
+def _remove_duplicates(
+    claims: list[dict], verified_ids: frozenset[str] = frozenset()
+) -> tuple[list[dict], dict[str, str]]:
+    """Keep one claim per text, ignoring case, whitespace and a trailing period.
+
+    The first occurrence is kept, unless a later one is in verified_ids: a claim that
+    was already verified beats a reworded copy. Kept claims do not change or move.
+    Returns the kept claims and {removed claim_id: kept claim_id}. Ids must be unique.
+    """
+
+    def key(claim: dict) -> str:
+        return " ".join(claim["text"].split()).rstrip(" .").casefold()
+
+    winner: dict[str, str] = {}
+    for claim in sorted(claims, key=lambda c: c["claim_id"] not in verified_ids):
+        winner.setdefault(key(claim), claim["claim_id"])
+    kept = [c for c in claims if winner[key(c)] == c["claim_id"]]
+    removed = {c["claim_id"]: winner[key(c)] for c in claims if winner[key(c)] != c["claim_id"]}
+    return kept, removed
+
+
 # ---------------------------------------------------------------------------
 # Node: load_fixture
 # ---------------------------------------------------------------------------
@@ -328,6 +349,7 @@ async def draft(state: AgentState, config: RunnableConfig) -> dict:
 
     After drafting, map label refs (F1, F3...) back to full fact_ids.
     Unknown labels are kept as-is so the verifier can flag them later.
+    Duplicate claims are removed and counted.
     """
     _log("draft", "start (LLM call)")
     t0 = time.monotonic()
@@ -359,27 +381,26 @@ async def draft(state: AgentState, config: RunnableConfig) -> dict:
     parsed, llm_update = await _invoke_structured(llm, NotesDraft, messages, state, "draft")
 
     if parsed is None:
-        # Fallback minimal draft
-        draft_dict: dict[str, Any] = {
-            "fixture_id": state["fixture_id"],
-            "claims": [],
-        }
+        claims = []  # fallback: empty draft
     else:
         # Map label refs to full fact_ids; keep unknowns as-is
         claims = []
         for claim in parsed.claims:
             mapped_ids = [label_map.get(fid, fid) for fid in claim.fact_ids]
             claims.append(claim.model_copy(update={"fact_ids": mapped_ids}).model_dump())
-        draft_dict = {
-            "fixture_id": state["fixture_id"],
-            "claims": _unique_claim_ids(claims),
-        }
+    claims, duplicates = _remove_duplicates(_unique_claim_ids(claims))
+    draft_dict = {"fixture_id": state["fixture_id"], "claims": claims}
 
     elapsed = round(time.monotonic() - t0, 3)
-    _log("draft", f"done in {elapsed}s -- {len(draft_dict.get('claims', []))} claims")
+    _log("draft", f"done in {elapsed}s -- {len(claims)} claims, {len(duplicates)} duplicates")
     timings = dict(state.get("node_timings") or {})
     timings["draft"] = elapsed
-    return {"draft": draft_dict, "node_timings": timings, **llm_update}
+    return {
+        "draft": draft_dict,
+        "duplicates_removed": [len(duplicates)],
+        "node_timings": timings,
+        **llm_update,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -453,7 +474,8 @@ async def revise(state: AgentState, config: RunnableConfig) -> dict:
 
     The model sees only the rejected claims and the labeled facts. Verified claims
     are never sent, and code applies the result, so they cannot change. A rejected
-    claim leaves the draft only when the model drops it, and every drop is recorded.
+    claim leaves the draft only when the model drops it or it duplicates another claim.
+    Both are recorded, and a duplicate does not count as a drop.
     """
     round_no = state.get("revise_count", 0) + 1
     _log("revise", f"start round {round_no} (LLM call)")
@@ -532,17 +554,25 @@ async def revise(state: AgentState, config: RunnableConfig) -> dict:
             )
         )
 
-    elapsed = round(time.monotonic() - t0, 3)
     n_drop = len(claims) - len(new_claims)
+    verified_ids = frozenset(c["claim_id"] for c in claims if c["claim_id"] not in rejected)
+    new_claims, duplicates = _remove_duplicates(new_claims, verified_ids)
+    for a in actions:
+        if a.action != "ignored":
+            a.duplicate_of = duplicates.get(a.claim_id)
+
+    elapsed = round(time.monotonic() - t0, 3)
     _log(
         "revise",
         f"round {round_no} done in {elapsed}s -- sent={len(rejected)} dropped={n_drop} "
-        f"changed={changed}" + (" (parse failure)" if parsed is None else ""),
+        f"duplicates={len(duplicates)} changed={changed}"
+        + (" (parse failure)" if parsed is None else ""),
     )
     return {
         "draft": {**state["draft"], "claims": new_claims},
         "revise_count": round_no,
         "revise_changed": changed,
+        "duplicates_removed": [*(state.get("duplicates_removed") or []), len(duplicates)],
         "revisions": [*(state.get("revisions") or []), *(a.model_dump() for a in actions)],
         "node_timings": _add_timing(state, "revise", elapsed),
         **llm_update,
@@ -677,6 +707,7 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
         rounds_used=state.get("revise_count", 0),
         round_counts=state.get("round_counts") or [],
         revisions=state.get("revisions") or [],
+        duplicates_removed=state.get("duplicates_removed"),
         review=state.get("review"),
     )
     write_run(record, runs_dir)

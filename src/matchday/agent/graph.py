@@ -228,6 +228,7 @@ async def run_notes(
         "revise_changed": False,
         "round_counts": [],
         "revisions": [],
+        "duplicates_removed": [],
         "run_id": run_id,
         "parse_failures": 0,
         "node_timings": {},

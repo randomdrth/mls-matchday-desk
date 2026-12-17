@@ -69,6 +69,9 @@ Rules for a fix:
 - Cite fact labels (e.g. F1, F3) in fact_ids. Use only labels in the list.
 - Use only numbers that appear in the cited facts. Do not invent or round differently.
 - Do not add information from outside knowledge.
+- If a qualifier (season, window, location, comparison) is not supported by the cited facts, \
+delete it; do not reword it into a different unsupported qualifier. \
+Never add information that is not in the cited facts.
 
 Return only valid JSON matching the RevisionOutput schema. No other text.
 """

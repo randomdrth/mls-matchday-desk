@@ -215,7 +215,7 @@ load_fixture -> plan -> retrieve -> draft -> verify --(failures and rounds < 2 a
 - **retrieve (code):** `search_storylines` per angle via MCP. Dedupe. Cap total facts at 40.
 - **draft (LLM, structured output):** returns `NotesDraft`.
 - **verify (code):** see section 9.
-- **revise (LLM):** receives only the FAILED and UNSUPPORTED claims with reasons, plus the labeled facts. Must fix or drop each one. Verified claims are never sent. Claims that still fail after the last round stay in the draft for the reviewer. The loop stops early when a round changes nothing, because the next round would send the same prompt. The loop is off by default (`LOOP_ENABLED`).
+- **revise (LLM):** receives only the FAILED and UNSUPPORTED claims with reasons, plus the labeled facts. Must fix or drop each one. Verified claims are never sent. Claims that still fail after the last round stay in the draft for the reviewer. After `draft` and after each revise round, code removes duplicate claims (same text, ignoring case, whitespace and a trailing period), with the loop on or off. The first occurrence is kept, except that an already-verified claim beats a reworded copy. Counts go in the run record as `duplicates_removed`, separate from drops. The loop stops early when a round changes nothing, because the next round would send the same prompt. The loop is off by default (`LOOP_ENABLED`).
 - **human_review:** LangGraph `interrupt`. Resumed by API or CLI with approve, reject, edit or drop. Edits are verified again by code. An edit or drop without approve leaves the run awaiting review. Evals pass `--no-review` (`review=False`), which skips the interrupt and records outcome "skipped".
 - **finalize (code):** renders Markdown notes, writes the run log with the review outcome. A rejected run is logged but has no notes.
 - Checkpointer: async SQLite saver at `runs/checkpoints.sqlite`, `thread_id` = `run_id` (simple, survives restarts).
@@ -314,9 +314,10 @@ Report counts by stage and model.
 - `GET /notes/{run_id}`: current state.
 - `POST /notes/{run_id}/review` with an optional decision (approve, reject), edited claims and dropped claim IDs: resumes the graph.
 - Review page (single HTML file served by FastAPI): each claim shows green (VERIFIED), red (FAILED, with reasons) or amber (UNSUPPORTED), plus the cited fact text. Buttons for approve, edit, drop, reject.
-- Every editor action is appended to `runs/feedback.jsonl`: run_id, fixture_id, claim_id, section, action, text and verifier status before and after, override, cited facts (ID, type, salience), timestamp. Approve and reject add one row per claim. This is the feedback-loop dataset.
+- Every editor action is appended to `runs/feedback.jsonl`: run_id, fixture_id, claim_id, section, action, text and verifier status before and after, override, cited facts (ID, type, salience), timestamp, reviewer. Approve and reject add one row per claim. This is the feedback-loop dataset.
 - A reviewer can approve a claim that fails verification. The override is recorded in the feedback row and the run record.
 - An edit changes a claim's text, not its citations. An edit that adds a fact from an uncited source fails verification and needs an override.
+- `reviewer` comes from `matchday review --reviewer NAME` (default `unspecified`). Rows with reviewer `smoke_test` come from testing the tool, not from editorial judgment. Exclude them from any learning.
 - CLI fallback: `matchday review <run_id>` with the same actions. It prompts only with `--interactive`.
 
 ---

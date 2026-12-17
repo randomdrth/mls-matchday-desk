@@ -118,7 +118,8 @@ class RevisionAction(BaseModel):
     after: ClaimContent | None  # None when dropped; the proposed content when ignored
     status_before: str | None
     reason_before: str = ""
-    status_after: str | None  # None when dropped or ignored
+    status_after: str | None  # None when dropped, ignored or removed as a duplicate
+    duplicate_of: str | None = None  # id of the kept claim when removed as a duplicate
 
 
 class DroppedClaim(BaseModel):
@@ -169,6 +170,7 @@ class FeedbackRow(BaseModel):
     override: bool  # approved without being VERIFIED
     cited_facts: list[CitedFact]
     timestamp: str
+    reviewer: str = "unspecified"  # "smoke_test" rows must be excluded from any learning
 
 
 class RunRecord(BaseModel):
@@ -197,6 +199,9 @@ class RunRecord(BaseModel):
     rounds_used: int = 0
     round_counts: list[RoundCounts] = []
     revisions: list[RevisionAction] = []
+    # One count for the draft, then one per revise round. None in records written before
+    # duplicates were removed.
+    duplicates_removed: list[int] | None = None
     review: ReviewRecord | None = None  # None in records written before review existed
 
 

@@ -92,6 +92,7 @@ class AgentState(TypedDict):
     revise_changed: bool  # False when the last revise round changed no claim
     round_counts: list[dict[str, Any]]  # RoundCounts serialized, one per verify call
     revisions: list[dict[str, Any]]  # RevisionAction serialized
+    duplicates_removed: list[int]  # one count for the draft, then one per revise round
 
     # Run metadata (set at graph entry)
     run_id: str

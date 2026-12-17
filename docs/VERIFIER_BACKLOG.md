@@ -83,3 +83,31 @@ The scan does not catch every binding error. Reading the claims turned up one it
 - Cited fact: "Austin FC is 0 wins, 2 draws, 2 losses away from home in MLS regular-season play this season (7 goals scored, 10 conceded in 4 matches)."
 - Status: VERIFIED (should be flagged). Austin lost 2 of the 4 and drew 2.
 - Source: `claims_dev_v2.jsonl`, run `23a46b3b`, claim C9. The author confirmed this example as a real error.
+
+The same Austin FC claim recurs in 3 of the 4 logged 9B runs since Dec 16 on this fixture (`7VqGXPjeQv`): `31349309`, `23a46b3b` and `4e120b98`, as claim C9 with status VERIFIED each time. It was approved in the 9c smoke test (run `4e120b98`).
+
+Run `264807c4` differs, and not because of the code: its git sha is different, but its prompts, fact text and input token counts match those of `23a46b3b`, so variation between model runs is the likely cause (temperature 0 and a fixed seed did not prevent it).
+
+### 6. Revise rewords around the verifier
+
+When a claim is flagged for an unsupported qualifier, the model can remove only the part the verifier detects. The claim then passes with a qualifier that is still unsupported. This is the revise-loop form of item 3.
+
+- Before: "Philadelphia Union has gone 5 matches without a win in the 2026 regular season."
+- Status before: FAILED, numbers not in cited facts: [2026.0]
+- After: "Philadelphia Union has gone 5 matches without a win in the regular season."
+- Cited fact: a winless STREAK fact, which states no season or competition.
+- Status after: VERIFIED (should be flagged)
+- Source: `runs/runs.jsonl` (local, not committed), run `32f1260c`, claims C03 and C11, round 1.
+- How found: the 9c smoke test. Step 9d added a revise prompt rule to delete unsupported qualifiers. Its effect has not been measured. The verifier gap remains.
+
+This inflates the measured gain from the loop: the error rate falls although the claim is still unsupported. Keep this in mind when reading the E4 results.
+
+### 7. Comparative claims without support
+
+The verifier does not check comparisons such as "leads". A claim can rank a player against teammates while citing only that player's own total.
+
+- Claim: "Ousseni Bouda leads the Earthquakes with 4 goals this season, including 2 in his last 5 appearances."
+- Cited fact: "Ousseni Bouda has scored 4 goals for San Jose Earthquakes this season (2 in his last 5 appearances)."
+- Status: VERIFIED (should be flagged). The comparison may be true, but the cited fact does not support it.
+- Source: `runs/runs.jsonl` (local, not committed), run `4e120b98`, claim C7.
+- How found: the 9c smoke test.

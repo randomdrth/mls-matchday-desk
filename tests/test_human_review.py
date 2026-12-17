@@ -204,6 +204,7 @@ def test_edit_is_reverified_and_waits(desk):
         "cited_facts": [
             {"fact_id": FAKE_FACT_1["fact_id"], "fact_type": "TEAM_FORM", "salience": 0.8}
         ],
+        "reviewer": "unspecified",
     }
 
     desk.cli("review", run_id, "--approve")
@@ -345,6 +346,8 @@ def test_every_caller_must_choose_review():
         ["--interactive", "--drop", "b1"],
         ["--edit", "zz", "New text."],
         ["--edit", "b1", " "],
+        ["--approve", "--reviewer", " "],
+        ["--interactive", "--reviewer", ""],
         ["--edit", "b1", "One.", "--edit", "b1", "Two."],
         ["--edit", "b1"],
         ["--drop", "zz"],
@@ -405,6 +408,18 @@ def test_interactive(desk):
     assert [d["claim_id"] for d in record["review"]["dropped"]] == ["g2"]
 
 
+def test_reviewer_is_saved_on_every_row(desk):
+    desk.cli("review", desk.draft(), "--drop", "g2", "--approve", "--reviewer", "smoke_test")
+    assert [r["reviewer"] for r in desk.rows()] == ["smoke_test"] * 3
+
+    flags = ["--interactive", "--reviewer", "ana"]
+    desk.cli("review", desk.draft(), *flags, input="k\nd\nk\na\n")
+    assert [r["reviewer"] for r in desk.rows()[3:]] == ["ana"] * 3
+
+    old = {k: v for k, v in desk.rows()[0].items() if k != "reviewer"}
+    assert FeedbackRow.model_validate(old).reviewer == "unspecified"
+
+
 def test_interactive_later_or_no_input_leaves_run_pending(desk):
     run_id = desk.draft()
     desk.cli("review", run_id, "--interactive", input="k\nk\nk\nl\n")
@@ -428,5 +443,6 @@ def test_rows_and_records_match_schema_and_old_records_load(desk):
     run_id = desk.draft()
     desk.cli("review", run_id, "--drop", "b1", "--approve")
     assert all(FeedbackRow.model_validate(r) for r in desk.rows())
-    old = {k: v for k, v in desk.records()[0].items() if k != "review"}
+    old = {k: v for k, v in desk.records()[0].items() if k not in ("review", "duplicates_removed")}
     assert RunRecord.model_validate(old).review is None
+    assert RunRecord.model_validate(old).duplicates_removed is None

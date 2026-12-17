@@ -55,6 +55,7 @@ class ScriptedLLM:
             NotesDraft: draft_outputs or [NotesDraft(fixture_id="fx_test", claims=claims)],
             RevisionOutput: list(revise_outputs),
         }
+        self.system_prompts: dict[type, str] = {}
         self.prompts: dict[type, list[str]] = {schema: [] for schema in self._scripts}
 
     def with_structured_output(self, schema, **kwargs):
@@ -62,6 +63,7 @@ class ScriptedLLM:
 
         class Chain:
             async def ainvoke(self, messages):
+                llm.system_prompts[schema] = messages[0].content
                 llm.prompts[schema].append(messages[1].content)
                 out = llm._scripts[schema].pop(0)
                 failed = isinstance(out, Exception)
@@ -109,7 +111,9 @@ def _claims(record) -> dict[str, dict]:
 
 
 def test_fixed_in_round_1(run):
-    llm = ScriptedLLM([GOOD_1, BAD_NUMBER], revisions(fix("b1", "Alpha FC has 3 wins.", "F1")))
+    llm = ScriptedLLM(
+        [GOOD_1, BAD_NUMBER], revisions(fix("b1", "Alpha FC has won 3 matches.", "F1"))
+    )
     _, record = run(llm)
 
     assert record["rounds_used"] == 1
@@ -121,18 +125,19 @@ def test_fixed_in_round_1(run):
     assert _claims(record)["b1"] == {
         "claim_id": "b1",
         "section": "form",
-        "text": "Alpha FC has 3 wins.",
+        "text": "Alpha FC has won 3 matches.",
         "fact_ids": [FAKE_FACT_1["fact_id"]],
     }
     (action,) = record["revisions"]
     assert action["reason_before"].startswith("numbers not in cited facts")
     del action["reason_before"]
+    assert action.pop("duplicate_of") is None
     assert action == {
         "round": 1,
         "claim_id": "b1",
         "action": "fix",
         "before": {"text": "Alpha FC has 9 wins.", "fact_ids": [FAKE_FACT_1["fact_id"]]},
-        "after": {"text": "Alpha FC has 3 wins.", "fact_ids": [FAKE_FACT_1["fact_id"]]},
+        "after": {"text": "Alpha FC has won 3 matches.", "fact_ids": [FAKE_FACT_1["fact_id"]]},
         "status_before": "FAILED",
         "status_after": "VERIFIED",
     }
@@ -243,7 +248,7 @@ def test_parse_failure_keeps_original_and_stops(run):
 
 
 def test_parse_retry_succeeds_and_both_calls_count_tokens(run):
-    good = revisions(fix("b1", "Alpha FC has 3 wins.", "F1"))
+    good = revisions(fix("b1", "Alpha FC has won 3 matches.", "F1"))
     _, record = run(ScriptedLLM([GOOD_1, BAD_NUMBER], PARSE_ERROR, good))
 
     assert record["parse_failures"] == 0
@@ -289,6 +294,64 @@ def test_repeated_ids_revise_only_the_rejected_claim(run):
     _, record = run(llm)
 
     assert [c["text"] for c in record["claims"]] == [GOOD_1.text]
+
+
+def _copy(claim: Claim, claim_id: str, **update) -> Claim:
+    return claim.model_copy(update={"claim_id": claim_id, **update})
+
+
+@pytest.mark.parametrize("loop", [True, False])
+def test_draft_duplicates_are_removed_and_counted(run, loop):
+    """First occurrence and its id are kept. Case, spacing and the last period are ignored."""
+    same = _copy(GOOD_1, "g9", text="alpha FC  has 3 wins", section="context", fact_ids=["F2"])
+    repeated_id = _copy(GOOD_2, "g1")
+    _, record = run(ScriptedLLM([GOOD_1, GOOD_2, same, repeated_id]), loop=loop)
+
+    assert [(c["claim_id"], c["text"]) for c in record["claims"]] == [
+        ("g1", GOOD_1.text),
+        ("g2", GOOD_2.text),
+    ]
+    assert record["duplicates_removed"] == [2]
+    assert record["round_counts"] == [{"round": 0, "verified": 2, "failed": 0, "unsupported": 0}]
+
+
+def test_verified_claim_beats_an_earlier_reworded_copy(run):
+    """The copy comes first and cites nothing. It is a duplicate, not a drop."""
+    llm = ScriptedLLM([NO_CITE, GOOD_1], revisions(fix("b2", GOOD_1.text)))
+    _, record = run(llm)
+
+    assert list(_claims(record)) == ["g1"]
+    assert _claims(record)["g1"]["fact_ids"] == [FAKE_FACT_1["fact_id"]]
+    assert _statuses(record) == {"g1": "VERIFIED"}
+    assert record["duplicates_removed"] == [0, 1]
+    (action,) = record["revisions"]
+    assert (action["action"], action["duplicate_of"]) == ("fix", "g1")
+    assert action["status_after"] is None
+
+
+def test_two_claims_reworded_to_the_same_text_keep_the_first(run):
+    same = "Alpha FC has 3 wins."
+    llm = ScriptedLLM(
+        [BAD_NUMBER, NO_CITE], revisions(fix("b2", same, "F1"), fix("b1", same, "F1"))
+    )
+    _, record = run(llm)
+
+    assert list(_claims(record)) == ["b1"]
+    assert record["duplicates_removed"] == [0, 1]
+    assert {a["claim_id"]: a["duplicate_of"] for a in record["revisions"]} == {
+        "b1": None,
+        "b2": "b1",
+    }
+
+
+def test_revise_prompt_forbids_rewording_unsupported_qualifiers(run):
+    llm = ScriptedLLM([BAD_NUMBER], revisions(drop("b1")))
+    run(llm)
+    assert (
+        "If a qualifier (season, window, location, comparison) is not supported by the cited "
+        "facts, delete it; do not reword it into a different unsupported qualifier. "
+        "Never add information that is not in the cited facts."
+    ) in llm.system_prompts[RevisionOutput]
 
 
 def test_unique_claim_ids():
