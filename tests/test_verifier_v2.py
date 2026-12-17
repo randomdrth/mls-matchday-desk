@@ -826,3 +826,29 @@ def test_load_base_runs_filters_wrong_sha(tmp_path, monkeypatch):
     runs = rm._load_base_runs(git_sha=target_sha)
     assert len(runs) == 1
     assert runs[0]["run_id"] == "r-target"
+
+
+def test_reverify_matches_status_by_position_when_ids_repeat():
+    """A flagged claim keeps its status when a later claim with the same id passes."""
+    import evals.run_mutation as rm
+
+    from tests.test_step5 import FAKE_FACT_1, _make_store
+
+    def claim(text: str) -> dict:
+        return {
+            "claim_id": "C1",
+            "section": "form",
+            "text": text,
+            "fact_ids": [FAKE_FACT_1["fact_id"]],
+        }
+
+    run = {
+        "run_id": "r1",
+        "model": "small",
+        "fixture_id": "fx_test",
+        "claims": [claim("Alpha FC has 9 wins."), claim("Alpha FC has 3 wins.")],
+        "retrieved_facts": [FAKE_FACT_1],
+    }
+    all_claims, verified, _ = rm._reverify_runs([run], _make_store())
+    assert [c["status"] for c in all_claims] == ["FAILED", "VERIFIED"]
+    assert [c["claim"]["text"] for c in verified] == ["Alpha FC has 3 wins."]

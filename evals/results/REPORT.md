@@ -16,16 +16,18 @@ Every flagged claim was labeled, plus a random sample of claims that passed.
 - Unsupported addition: the claim adds scope its cited facts do not state, such as "in the 2026 season" on a streak.
 - Sampled miss: a claim in the passed sample that should have been flagged.
 
-Labels: v2 uses `human_label`. An LLM drafted those labels and the author confirmed them. v1 uses `claude_label`. v1 labels are LLM-drafted and not confirmed, except one row the author confirmed (the Cuypers example).
+Labels: v2 uses `human_label`. An LLM drafted those labels and the author confirmed them. v1 uses `claude_label`. v1 labels are LLM-drafted and not confirmed, except four rows the author confirmed: the Cuypers example and the 3 flags added later (see below).
 
 ### v1 vs v2, dev set
 
 | Verifier | Labels | Total claims | Flags | False flags | Real errors | Unsupported additions | Sampled misses |
 |---|---|---|---|---|---|---|---|
-| v1 | claude_label (not confirmed, except one row) | 476 | 92 | 85 | 1 | 6 | 3 of 30 (2 wrong, 1 unsupported, 1 unresolved) |
+| v1 | claude_label (not confirmed, except four rows) | 476 | 95 | 88 | 1 | 6 | 3 of 30 (2 wrong, 1 unsupported, 1 unresolved) |
 | v2 | human_label (confirmed) | 486 | 16 | 8 | 2 | 6 | 2 of 30 (0 wrong, 2 unsupported) |
 
 v1 and v2 were scored on separate drafts of the same 20 fixtures, so the claims differ. v2 was built after reviewing v1 flags on this set. The held-out set is the fairer test.
+
+v1 was originally counted by claim id and showed 92 flags. Some drafts repeat a claim id, which hid 3 flagged claims. Counted by position, v1 has 95 flags. The author labeled the added 3 as false flags. The v2 counts are not affected.
 
 1 of the 2 v2 real errors was flagged for an unrelated reason: the word "first" in "first half" was read as the number 1.
 
@@ -39,7 +41,7 @@ v1 and v2 were scored on separate drafts of the same 20 fixtures, so the claims 
 
 | Set | Fixtures | Runs | Total claims | Flags labeled | Passed claims sampled |
 |---|---|---|---|---|---|
-| v1 dev | 20 | 40 | 476 | 92 | 30 of 384 |
+| v1 dev | 20 | 40 | 476 | 95 | 30 of 381 |
 | v2 dev | 20 | 40 | 486 | 16 | 30 of 470 |
 | v2 held-out | 10 | 20 | 244 | 3 | 20 of 241 |
 
@@ -104,6 +106,7 @@ The NAME check matches "New York" to a team. This is a false flag.
 ## Known issues
 
 - `parse_failures` is unreliable in run records written before the verify-revise loop was added (records without a `max_revise_rounds` field). It is always 0 there. The counter was updated on a copy of the agent state, so failures were never logged. Do not compare it with later runs.
+- `token_counts` is too low in run records written before commit 833cc4e, for any run where a call was retried after a parse error. Only the second call was recorded. Those records do not show which runs had a retry.
 
 ## E5 Error attribution by stage
 

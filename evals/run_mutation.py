@@ -648,19 +648,16 @@ def _reverify_runs(
         facts_by_id = get_facts_for_run(run)
         fixture = get_fixture_d(fx_id)
         results = verify_claims(claims, list(facts_by_id.values()), fixture, store=store)
-        result_map = {r.claim_id: r for r in results}
-        for claim in claims:
-            r = result_map.get(claim["claim_id"])
-            status = r.status.value if r else "UNKNOWN"
-            reason = r.reason if r else ""
+        # Match by position. Older runs can repeat a claim_id within a draft.
+        for claim, r in zip(claims, results, strict=True):
             all_base_claims.append(
                 {
                     "run_id": run["run_id"],
                     "model": run["model"],
                     "fixture_id": fx_id,
                     "claim": claim,
-                    "status": status,
-                    "reason": reason,
+                    "status": r.status.value,
+                    "reason": r.reason,
                 }
             )
 

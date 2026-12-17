@@ -23,6 +23,10 @@ REPO = Path(__file__).parent.parent
 RESULTS_DIR = REPO / "evals" / "results"
 REPORT_PATH = RESULTS_DIR / "REPORT.md"
 
+# The v1 review matched statuses by claim id. Three flagged claims shared an id with a
+# later claim that passed, so mutation_v1.json counts them as verified.
+V1_FLAGS_MISSED_BY_ID = 3
+
 OPERATORS = ["NUMBER", "NAME", "CONTEXT", "CITATION", "UNSUPPORTED", "TEAM_SWAP", "NUMBER_SWAP"]
 
 NOTES = {
@@ -150,9 +154,11 @@ def _review_section(v1_mut: dict, v2_mut: dict) -> str:
     held = _claims_base("claims_heldout_v2.jsonl")
     if any(v2_base[k] != v2_mut["base_stats"][k] for k in v2_base):
         sys.exit("[error] claims_dev_v2.jsonl does not match the base pool in mutation.json.")
+    v1_by_id = v1_base["total_claims"] - v1_base["verified_claims"]
+    v1_passed = v1_base["verified_claims"] - V1_FLAGS_MISSED_BY_ID
     v1 = _review_stats(
         v1_base["total_claims"],
-        v1_base["total_claims"] - v1_base["verified_claims"],
+        v1_by_id + V1_FLAGS_MISSED_BY_ID,
         _read_csv("review_flagged_v1.csv"),
         _read_csv("review_sample_v1.csv"),
         "claude_label",
@@ -186,17 +192,23 @@ def _review_section(v1_mut: dict, v2_mut: dict) -> str:
             "",
             "Labels: v2 uses `human_label`. An LLM drafted those labels and the author "
             "confirmed them. v1 uses `claude_label`. v1 labels are LLM-drafted and not confirmed, "
-            "except one row the author confirmed (the Cuypers example).",
+            "except four rows the author confirmed: the Cuypers example and the "
+            f"{V1_FLAGS_MISSED_BY_ID} flags added later (see below).",
             "",
             "### v1 vs v2, dev set",
             "",
             *REVIEW_HEADER,
-            _review_row("v1", "claude_label (not confirmed, except one row)", v1),
+            _review_row("v1", "claude_label (not confirmed, except four rows)", v1),
             _review_row("v2", "human_label (confirmed)", v2),
             "",
             "v1 and v2 were scored on separate drafts of the same 20 fixtures, so the claims "
             "differ. v2 was built after reviewing v1 flags on this set. The held-out set is "
             "the fairer test.",
+            "",
+            f"v1 was originally counted by claim id and showed {v1_by_id} flags. Some drafts "
+            f"repeat a claim id, which hid {V1_FLAGS_MISSED_BY_ID} flagged claims. Counted by "
+            f"position, v1 has {v1['flags']} flags. The author labeled the added "
+            f"{V1_FLAGS_MISSED_BY_ID} as false flags. The v2 counts are not affected.",
             "",
             f"{lucky} of the {v2['real']} v2 real errors was flagged for an unrelated reason: "
             'the word "first" in "first half" was read as the number 1.',
@@ -211,7 +223,7 @@ def _review_section(v1_mut: dict, v2_mut: dict) -> str:
             "| Set | Fixtures | Runs | Total claims | Flags labeled | Passed claims sampled |",
             "|---|---|---|---|---|---|",
             f"| v1 dev | 20 | {v1_base['total_runs']} | {v1['claims']} | {v1['flags']} "
-            f"| {v1['sample']} of {v1_base['verified_claims']} |",
+            f"| {v1['sample']} of {v1_passed} |",
             f"| v2 dev | 20 | {v2_base['total_runs']} | {v2['claims']} | {v2['flags']} "
             f"| {v2['sample']} of {v2_base['verified_claims']} |",
             f"| v2 held-out | 10 | {held['total_runs']} | {ho['claims']} | {ho['flags']} "
@@ -295,6 +307,9 @@ def _known_issues() -> str:
             "loop was added (records without a `max_revise_rounds` field). It is always 0 there. "
             "The counter was updated on a copy of the agent state, so failures were never "
             "logged. Do not compare it with later runs.",
+            "- `token_counts` is too low in run records written before commit 833cc4e, for any "
+            "run where a call was retried after a parse error. Only the second call was "
+            "recorded. Those records do not show which runs had a retry.",
         ]
     )
 
