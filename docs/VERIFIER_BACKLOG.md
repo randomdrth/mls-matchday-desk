@@ -74,3 +74,5 @@ Wrong subject and window for the number:
 - Status: VERIFIED in v1, and still VERIFIED when re-checked with v2 (should be flagged)
 - Source: `review_sample_v1.csv`, run `56424e2a`, claim C06. The v1 label is LLM-drafted. The author confirmed this example as a real error.
 - How found: the mutation eval, then review of passed claims. v2 caught 0 of 69 TEAM_SWAP mutations and 0 of 365 NUMBER_SWAP mutations, both 0.0% recall.
+
+A pattern scan of all 711 v2 VERIFIED claims found one binding error (Suárez credited to D.C. United) and none of the other checked shapes (player stat without player, wrong last-5 number, W-D-L order, scored/conceded swap, points). These pattern checks are a starting point for v3 binding.
