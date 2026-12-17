@@ -26,7 +26,10 @@ REPORT_PATH = RESULTS_DIR / "REPORT.md"
 OPERATORS = ["NUMBER", "NAME", "CONTEXT", "CITATION", "UNSUPPORTED", "TEAM_SWAP", "NUMBER_SWAP"]
 
 NOTES = {
-    "CONTEXT": "some sub-types are not expected to be caught (see MUTATIONS.md)",
+    "CONTEXT": (
+        "window swaps are only partly expected to be caught (see MUTATIONS.md); "
+        'most "at home" to "away from home" swaps were missed, which was not expected'
+    ),
     "TEAM_SWAP": "both names are fixture teams, so the NAME check passes",
     "NUMBER_SWAP": "both numbers are in the cited facts, so the NUMBER check passes",
 }
