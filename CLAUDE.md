@@ -21,7 +21,7 @@ uv run ruff check . && uv run ruff format .
 docker compose up -d db                   # Postgres + pgvector
 uv run python scripts/build_cache.py      # the ONLY script that calls the ASA API
 uv run matchday facts <fixture_id>
-uv run matchday notes <fixture_id> [--model small|large] [--loop/--no-loop] [--no-review]
+uv run matchday notes <fixture_id> [--model small|large] [--loop/--no-loop] [--no-review] [--experiment TAG] [--seed N]
 uv run matchday review <run_id> [--approve | --reject] [--edit CLAIM_ID "new text"] [--drop CLAIM_ID] [--reviewer NAME]
 uv run matchday review <run_id> --interactive  # the only mode that prompts
 uv run matchday-mcp                       # MCP server, stdio
@@ -29,6 +29,7 @@ uv run uvicorn matchday.api.app:app --reload
 uv run python evals/run_experiment.py --tag e4_small_loopoff_s42  # one E4 chunk, 20 runs; see evals/EXPERIMENT.md
 uv run python evals/export_claims.py      # runs/ -> evals/results/claims_*.jsonl (dev and held-out)
 uv run python evals/export_claims.py --experiment e4  # needs all 160 E4 runs
+uv run python evals/export_claims.py --experiment demo  # runs tagged demo -> claims_demo.jsonl, one commit
 uv run python evals/make_review_e4.py     # claims_e4.jsonl -> review_e4_*.csv, never overwrites
 uv run python evals/report.py             # reads only evals/results/
 uv run python evals/scan_binding.py       # binding error scan, reads only evals/results/

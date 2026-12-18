@@ -229,8 +229,8 @@ def _gallery(rep: ModuleType, results_dir: Path) -> list[dict[str, Any]]:
             "label": "Real error the verifier missed, confirmed by the author",
             "label_source": "no review CSV row; confirmed in docs/VERIFIER_BACKLOG.md item 5 "
             "(claims_dev_v2.jsonl, run 23a46b3b, claim C9)",
-            "why": "Austin lost 2 of the 4 and drew 2. The loss count is a verb, so "
-            "neither the verifier nor the binding scan reads it as a number of losses.",
+            "why": "Austin lost 2 and drew 2 of those 4. The checker only confirms that 4 "
+            "appears in a fact (4 away matches); it does not check what was counted.",
         },
         {
             "title": "Houston team record built from player facts",

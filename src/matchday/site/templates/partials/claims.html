@@ -15,26 +15,34 @@
 </li>
 {%- endmacro %}
 
-{% macro word_diff(ops) -%}
+{% macro word_diff(segments) -%}
 <p class="diff">
-{%- for op, text in ops -%}
-{%- if op == "same" %}<span>{{ text }}</span>
-{%- elif op == "del" %}<del><span class="sr-only">removed: </span>{{ text }}</del>
-{%- else %}<ins><span class="sr-only">added: </span>{{ text }}</ins>
-{%- endif %}{{ " " if not loop.last }}
+{%- for s in segments -%}
+{{ " " if s.space_before and not loop.first }}
+{%- if s.op == "same" %}<span>{{ s.text }}</span>
+{%- elif s.op == "del" %}<del><span class="sr-only">removed: </span>{{ s.text }}</del>
+{%- else %}<ins><span class="sr-only">added: </span>{{ s.text }}</ins>
+{%- endif %}
 {%- endfor -%}
 </p>
+{%- endmacro %}
+
+{% macro checker_message(plain, raw) -%}
+<div class="checker-msg reason">
+{% for p in plain %}<p class="plain">{{ p }}.</p>{% endfor %}
+<p class="raw"><span class="sr-only">Checker output: </span><code>{{ raw }}</code></p>
+</div>
 {%- endmacro %}
 
 {% macro revision(v) -%}
 <div class="revision">
   <p class="revision-head">Loop round {{ v.round }}:
-  {%- if v.action == "fix" %} {% if v.changed %}rewritten{% else %}no text change{% endif %}
+  {%- if v.action == "fix" %} {% if v.changed %}rewritten{% else %}returned unchanged{% endif %}
   {%- elif v.action == "drop" %} dropped
   {%- elif v.action == "no_response" %} the model returned no revision
   {%- elif v.action == "ignored" %} a revision for an unknown claim id was ignored
-  {%- else %} {{ v.action }}{% endif %}
-  {%- if v.reason_before %}. Checker before: {{ v.reason_before }}{% endif %}</p>
+  {%- else %} {{ v.action }}{% endif %}</p>
+  {% if v.reason_before %}<div class="revision-why"><p class="revision-label">Flagged before this round because:</p>{{ checker_message(v.plain_before, v.reason_before) }}</div>{% endif %}
   {% if v.diff and v.changed %}{{ word_diff(v.diff) }}{% endif %}
 </div>
 {%- endmacro %}
@@ -45,17 +53,19 @@
     <summary>
       {{ chip(c.status, c.status_label) }}
       <span class="claim-text">{{ c.text }}</span>
-      <span class="claim-meta">{{ c.section_label }} · <code>{{ c.claim_id[:12] }}</code></span>
+      <span class="claim-meta">{{ c.section_label }} · <code>{{ c.claim_id[:12] }}</code>{% if c.revised %} · revised by loop{% endif %}</span>
       <span class="claim-toggle" aria-hidden="true"></span>
     </summary>
     <div class="claim-body">
       <div class="claim-check">
-        <h5>Checker</h5>
-        {% if c.reason %}<p>{{ c.reason }}</p>{% else %}<p>No problems found.</p>{% endif %}
+        <h4>Checker</h4>
+        {% if c.status == "dropped" %}<p class="plain">The loop deleted this claim. It is not in the final note.</p>
+        {% elif c.reason %}{{ checker_message(c.plain, c.reason) }}
+        {% else %}<p class="plain">Every number and name matches the cited {{ "fact" if c.cited_facts|length == 1 else "facts" }}.</p>{% endif %}
         {% for v in c.revisions %}{{ revision(v) }}{% endfor %}
       </div>
       <div class="claim-facts">
-        <h5>Cited {{ "fact" if c.cited_facts|length == 1 else "facts" }}</h5>
+        <h4>Cited {{ "fact" if c.cited_facts|length == 1 else "facts" }}</h4>
         <ul class="facts">{% for f in c.cited_facts %}{{ fact(f) }}{% endfor %}</ul>
       </div>
     </div>
@@ -72,4 +82,18 @@
   <div><dt>Latency</dt><dd class="num">{{ "%.1f"|format(r.latency) }} s</dd></div>
   <div><dt>Tokens</dt><dd class="num">{{ r.tokens }}</dd></div>
 </dl>
+{%- endmacro %}
+
+{% macro run_block(r, open=true) -%}
+<details class="run" id="{{ r.dom_id }}" data-condition="{{ r.condition }}"{% if open %} open{% endif %}>
+  <summary>
+    <h3 class="run-title">{{ r.title }}</h3>
+    <span class="run-count">{{ r.n_claims }} claims, {{ r.n_flagged }} flagged{% if r.dropped %}, {{ r.dropped|length }} dropped{% endif %}</span>
+  </summary>
+  {{ run_meta(r) }}
+  <ol class="claims">
+    {% for c in r.claims %}{{ claim_card(c) }}{% endfor %}
+    {% for c in r.dropped %}{{ claim_card(c) }}{% endfor %}
+  </ol>
+</details>
 {%- endmacro %}

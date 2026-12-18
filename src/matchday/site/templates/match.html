@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "partials/claims.html" import chip, team_dot, run_block %}
+{% block main %}
+<div class="wrap">
+  <p class="crumb"><a href="../explorer.html">All matches</a></p>
+  <header class="match-head">
+    <h1 class="match-title page-title">
+      <span class="team">{{ team_dot(m.home_color, m.home) }}</span>
+      <span class="vs">vs</span>
+      <span class="team">{{ team_dot(m.away_color, m.away) }}</span>
+    </h1>
+    <p class="kickoff"><span class="sr-only">Kickoff: </span>{{ m.kickoff_label }}</p>
+  </header>
+
+  <section class="legend" aria-labelledby="legend-h">
+    <h2 id="legend-h" class="legend-title">How to read this page</h2>
+    <div class="legend-grid">
+      <dl class="legend-list">
+        <div><dt>{{ chip("verified", "Verified") }}</dt><dd>Every number and name matches the facts the claim cites.</dd></div>
+        <div><dt>{{ chip("flagged", "Flagged") }}</dt><dd>The checker found something the cited facts do not support. Flags can be wrong.</dd></div>
+        <div><dt>{{ chip("unsupported", "Unsupported") }}</dt><dd>The claim cites no facts at all.</dd></div>
+        <div><dt>{{ chip("dropped", "Dropped by loop") }}</dt><dd>The loop deleted the claim after a flag. It is not in the final note.</dd></div>
+        <div><dt><span class="tag">Revised by loop</span></dt><dd>The loop rewrote the claim after a flag. Open it to see the changes.</dd></div>
+      </dl>
+      <div class="legend-conditions">
+        {% if m.has_e4 %}<p>Each match was drafted under four conditions: the 4B or the 9B model, with the loop off or on. The loop sends flagged claims back to the model to fix or delete, up to 2 rounds. Each condition ran twice (seeds 42 and 43).</p>{% endif %}
+        {% if m.primary.is_demo %}<p>The demo run uses the 4B model with the loop on.</p>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  {% if m.look_for %}
+  <aside class="look-for" aria-labelledby="look-h">
+    <h2 id="look-h" class="look-title">What to look for</h2>
+    {% if m.look_for.before %}
+    <p class="look-claim"><span class="look-when">Before the loop:</span> "{{ m.look_for.before }}"</p>
+    <p class="look-claim"><span class="look-when">After:</span> "{{ m.look_for.text }}"</p>
+    {% else %}
+    <p class="look-claim">"{{ m.look_for.text }}"</p>
+    {% endif %}
+    <p>{{ m.look_for.sentence }}</p>
+    <p class="look-meta">{{ m.look_for.run_title }}.
+      {% if m.look_for.flag_label %}Human label for the flag: {{ m.look_for.flag_label }} (<span class="src">{{ m.look_for.label_source }}</span>).{% else %}No human label for the flag.{% endif %}{{ " " }}
+      {% if m.look_for.fix_label %}Human label for the rewrite: {{ m.look_for.fix_label }} (<span class="src">review_e4_fixed.csv</span>).{% endif %}</p>
+    <p><a href="#{{ m.look_for.dom_id }}" class="look-link" data-open="{{ m.look_for.dom_id }}">Go to this claim</a></p>
+  </aside>
+  {% else %}
+  <aside class="look-for" aria-labelledby="look-h">
+    <h2 id="look-h" class="look-title">What to look for</h2>
+    <p>Every claim on this page passed the checker, in every run. That does not prove they are right: the checker has known blind spots, such as a number credited to the wrong team.</p>
+    <p><a href="{{ asset_prefix }}results.html#gallery-h">See the blind spots</a></p>
+  </aside>
+  {% endif %}
+
+  <form class="filters" id="filters" hidden aria-label="Filter claims">
+    <div class="field"><label for="f-condition">Model and loop</label><select id="f-condition" data-filter="condition"><option value="">All conditions</option></select></div>
+    <div class="field"><label for="f-status">Status</label><select id="f-status" data-filter="status">
+      <option value="">All statuses</option>
+      <option value="verified">Verified</option>
+      <option value="flagged">Flagged</option>
+      <option value="unsupported">Unsupported</option>
+      <option value="dropped">Dropped by loop</option>
+      <option value="revised">Revised by loop</option>
+    </select></div>
+    <div class="field"><label for="f-section">Section</label><select id="f-section" data-filter="section">
+      <option value="">All sections</option>
+      {% for key, label in sections %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select></div>
+    <button type="reset" class="btn">Clear filters</button>
+    <p class="filter-count" id="filter-count" role="status" aria-live="polite"></p>
+  </form>
+  <p class="nojs-note">Filters need JavaScript. All notes and facts are shown below.</p>
+
+  <section aria-labelledby="primary-h">
+    <h2 id="primary-h" class="section-title">{% if m.primary.is_demo %}Demo run{% else %}Main run{% endif %}</h2>
+    <p class="section-note">{% if m.primary.is_demo %}A fresh run of the current code, with no human review.{% else %}From the E4 experiment, with no human review. No demo run exists for this match yet.{% endif %}</p>
+    {{ run_block(m.primary) }}
+  </section>
+
+  {% if m.others %}
+  <section aria-labelledby="compare-h">
+    <h2 id="compare-h" class="section-title">Compare conditions</h2>
+    <p class="section-note">The same match from the E4 experiment{% if not m.primary.is_demo %}, under the other conditions{% endif %}. E4 runs predate citation-label stripping, so some 9B claims show labels like "F5".</p>
+    {% for r in m.others %}{{ run_block(r) }}{% endfor %}
+  </section>
+  {% endif %}
+</div>
+<script type="application/json" id="explorer-index">{{ index_json|safe }}</script>
+{% endblock %}

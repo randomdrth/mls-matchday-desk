@@ -18,7 +18,7 @@
     <nav aria-label="Main">
       <ul>
         {% for p in nav %}
-        <li><a href="{{ asset_prefix }}{{ p.href }}"{% if p.id == page_id %} aria-current="page"{% endif %}>{{ p.label }}</a></li>
+        <li><a href="{{ asset_prefix }}{{ p.href }}"{% if p.id == page_id %} aria-current="page"{% elif page_id == "match" and p.id == "explorer" %} aria-current="true"{% endif %}>{{ p.label }}</a></li>
         {% endfor %}
       </ul>
     </nav>

@@ -7,6 +7,7 @@ text, cited facts (id and text) and verification result, as logged.
 Usage:
   uv run python evals/export_claims.py                  # dev and held-out
   uv run python evals/export_claims.py --experiment e4  # needs all 160 E4 runs
+  uv run python evals/export_claims.py --experiment demo  # runs tagged "demo", for the site
 """
 
 from __future__ import annotations
@@ -113,6 +114,43 @@ def export_e4(all_runs: list[dict[str, Any]], results_dir: Path = RESULTS_DIR) -
     _write(results_dir / e4.EXPORT_NAME, rows)
 
 
+DEMO_EXPERIMENT = "demo"
+DEMO_EXPORT_NAME = "claims_demo.jsonl"
+
+
+def select_demo(all_runs: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Demo runs for the site: the latest clean run per fixture, all from one commit.
+
+    Returns (runs, problems). Any problem means nothing should be written.
+    """
+    tagged = [r for r in all_runs if r.get("experiment") == DEMO_EXPERIMENT]
+    problems: list[str] = []
+    if not tagged:
+        problems.append('no runs tagged "demo" in the run log')
+    dirty = [r["run_id"][:8] for r in tagged if r.get("dirty")]
+    if dirty:
+        problems.append(f"demo runs from a dirty working tree: {dirty}")
+    latest: dict[str, dict[str, Any]] = {}
+    for r in sorted(tagged, key=lambda r: r["created_at"]):
+        latest[r["fixture_id"]] = r
+    runs = list(latest.values())
+    shas = sorted({r["git_sha"] for r in runs})
+    if len(shas) > 1:
+        problems.append(f"demo runs come from more than one commit: {shas}")
+    return runs, problems
+
+
+def export_demo(all_runs: list[dict[str, Any]], results_dir: Path = RESULTS_DIR) -> None:
+    """Write claims_demo.jsonl. Exits, writing nothing, on any problem."""
+    runs, problems = select_demo(all_runs)
+    if problems:
+        sys.exit("[error] " + "\n[error] ".join(problems))
+    order = e4.load_fixture_ids()
+    runs.sort(key=lambda r: order.index(r["fixture_id"]) if r["fixture_id"] in order else 999)
+    rows = [{**export_e4_run(r), "labels_stripped": r.get("labels_stripped")} for r in runs]
+    _write(results_dir / DEMO_EXPORT_NAME, rows)
+
+
 def _write(path: Path, rows: list[dict[str, Any]]) -> None:
     with path.open("w", encoding="utf-8") as out:
         out.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
@@ -121,7 +159,9 @@ def _write(path: Path, rows: list[dict[str, Any]]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Export run claims to evals/results/")
-    parser.add_argument("--experiment", choices=["e4"], help="Export E4 instead of dev/held-out")
+    parser.add_argument(
+        "--experiment", choices=["e4", "demo"], help="Export E4 or demo runs instead"
+    )
     args = parser.parse_args()
     if not RUNS_FILE.exists():
         sys.exit(f"[error] {RUNS_FILE} not found.")
@@ -129,6 +169,9 @@ def main() -> None:
         all_runs = [json.loads(line) for line in f if line.strip()]
     if args.experiment == "e4":
         export_e4(all_runs)
+        return
+    if args.experiment == "demo":
+        export_demo(all_runs)
         return
     for experiment, name in EXPORTS.items():
         _write(RESULTS_DIR / name, [export_run(r) for r in select_runs(all_runs, experiment)])

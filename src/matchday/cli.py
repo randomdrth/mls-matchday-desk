@@ -64,6 +64,10 @@ def notes(
     no_review: bool = typer.Option(
         False, "--no-review", help="Finalize at once, without human review (for evals)"
     ),
+    experiment: str | None = typer.Option(
+        None, "--experiment", help="Tag the run record, e.g. demo (default: no tag)"
+    ),
+    seed: int | None = typer.Option(None, "--seed", help="Model seed (default: DEFAULT_SEED)"),
 ) -> None:
     """Draft pregame match notes for a fixture and stop for human review."""
     from matchday.agent.graph import run_notes
@@ -81,6 +85,8 @@ def notes(
             loop=loop,
             store=store,
             runs_dir=settings.runs_dir,
+            experiment=experiment,
+            seed=seed,
         )
     )
 
@@ -358,7 +364,7 @@ def site_build(
         raise typer.Exit(1) from e
     typer.echo(f"Wrote {target.resolve()}")
     for p in pages:
-        typer.echo(f"  {p.name}  {p.stat().st_size / 1024:.0f} KB")
+        typer.echo(f"  {p.relative_to(target.resolve())}  {p.stat().st_size / 1024:.0f} KB")
 
 
 if __name__ == "__main__":

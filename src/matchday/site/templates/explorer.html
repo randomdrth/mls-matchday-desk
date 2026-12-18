@@ -1,56 +1,21 @@
 {% extends "base.html" %}
-{% from "partials/claims.html" import claim_card, run_meta, team_dot %}
+{% from "partials/claims.html" import team_dot %}
 {% block main %}
 <div class="wrap">
   <h1 class="page-title">Match explorer</h1>
-  <p class="lede">All {{ total_claims }} claims from the E4 experiment: {{ matches|length }} matches, 4 conditions, 2 repeats each. Every claim shows its checker status and the facts it cites. These runs had no human review.</p>
-
-  <form class="filters" id="filters" hidden aria-label="Filter claims">
-    <div class="field"><label for="f-match">Match</label><select id="f-match" data-filter="match"><option value="">All matches</option></select></div>
-    <div class="field"><label for="f-team">Team</label><select id="f-team" data-filter="team"><option value="">All teams</option></select></div>
-    <div class="field"><label for="f-condition">Model and loop</label><select id="f-condition" data-filter="condition"><option value="">All conditions</option></select></div>
-    <div class="field"><label for="f-status">Status</label><select id="f-status" data-filter="status">
-      <option value="">All statuses</option>
-      <option value="verified">Verified</option>
-      <option value="flagged">Flagged</option>
-      <option value="unsupported">Unsupported</option>
-      <option value="dropped">Dropped by loop</option>
-      <option value="revised">Revised by loop</option>
-    </select></div>
-    <div class="field"><label for="f-section">Section</label><select id="f-section" data-filter="section">
-      <option value="">All sections</option>
-      {% for key, label in sections %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
-    </select></div>
-    <button type="reset" class="btn">Clear filters</button>
-    <p class="filter-count" id="filter-count" role="status" aria-live="polite"></p>
-  </form>
-  <p class="nojs-note" id="nojs-note">Filters need JavaScript. All notes and facts are shown below.</p>
-
+  <p class="lede">{{ matches|length }} matches. Each card shows the main run for that match{% if n_demo %}: a demo run where one exists, otherwise{% else %}:{% endif %} the 4B model with the loop on, seed 42. Open a match to read its notes, the facts behind each claim, and the same match under the other conditions.</p>
+  <ul class="match-list">
   {% for m in matches %}
-  <section class="match" id="m-{{ m.fixture_id }}" data-match="{{ m.fixture_id }}" aria-labelledby="h-{{ m.fixture_id }}">
-    <header class="match-head">
-      <h2 id="h-{{ m.fixture_id }}" class="match-title">
+    <li class="match-card">
+      <h2 class="match-card-title"><a href="matches/{{ m.fixture_id }}.html">
         <span class="team">{{ team_dot(m.home_color, m.home) }}</span>
         <span class="vs">vs</span>
         <span class="team">{{ team_dot(m.away_color, m.away) }}</span>
-      </h2>
+      </a></h2>
       <p class="kickoff"><span class="sr-only">Kickoff: </span>{{ m.kickoff_label }}</p>
-    </header>
-    {% for r in m.runs %}
-    <details class="run" id="{{ r.dom_id }}" data-condition="{{ r.condition }}" open>
-      <summary>
-        <h3 class="run-title">{{ r.condition_label }}, seed {{ r.seed }}</h3>
-        <span class="run-count">{{ r.claims|length }} claims{% if r.dropped %}, {{ r.dropped|length }} dropped{% endif %}</span>
-      </summary>
-      {{ run_meta(r) }}
-      <ol class="claims">
-        {% for c in r.claims %}{{ claim_card(c) }}{% endfor %}
-        {% for c in r.dropped %}{{ claim_card(c) }}{% endfor %}
-      </ol>
-    </details>
-    {% endfor %}
-  </section>
+      <p class="match-card-counts">{{ m.primary.n_claims }} claims · {{ m.primary.n_flagged }} flagged{% if m.primary.n_unsupported %} · {{ m.primary.n_unsupported }} unsupported{% endif %} ({% if m.primary.is_demo %}demo, {% endif %}{{ m.primary.condition_label }})</p>
+    </li>
   {% endfor %}
+  </ul>
 </div>
-<script type="application/json" id="explorer-index">{{ index_json|safe }}</script>
 {% endblock %}

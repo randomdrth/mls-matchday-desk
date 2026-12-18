@@ -21,6 +21,10 @@ def _plot_w() -> int:
     return W - LABEL_W - VALUE_W
 
 
+def plural(n: int, one: str, many: str | None = None) -> str:
+    return f"{n} {one if n == 1 else (many or one + 's')}"
+
+
 def _svg(chart_id: str, title: str, desc: str, height: int, body: list[str]) -> str:
     return (
         f'<svg class="chart" viewBox="0 0 {W} {height}" role="img" '
@@ -75,7 +79,11 @@ def verifier_flags(review: dict[str, dict[str, int]]) -> str:
     top = TOP + 22
     h = top + ROW_H * len(rows) + 6
     body = _legend(
-        [("c-accent", "False flags"), ("c-text", "Real errors"), ("c-muted", "Unsupported")]
+        [
+            ("c-accent", "False flags"),
+            ("c-text", "Real errors"),
+            ("c-muted", "Unsupported additions"),
+        ]
     )
     for i, (name, r) in enumerate(rows):
         y = top + i * ROW_H
@@ -88,10 +96,10 @@ def verifier_flags(review: dict[str, dict[str, int]]) -> str:
                     f'<rect class="{cls}" x="{x:.1f}" y="{y}" width="{w:.1f}" height="20"/>'
                 )
             x += w
-        body.append(_value(y + 10, f"{r['flags']} flags, {r['false']} false"))
+        body.append(_value(y + 10, f"{plural(r['flags'], 'flag')}, {r['false']} false"))
     desc = "; ".join(
-        f"{n}: {r['flags']} flags, {r['false']} false flags, {r['real']} real errors, "
-        f"{r['minor']} unsupported additions"
+        f"{n}: {plural(r['flags'], 'flag')}, {plural(r['false'], 'false flag')}, "
+        f"{plural(r['real'], 'real error')}, {plural(r['minor'], 'unsupported addition')}"
         for n, r in rows
     )
     return _svg("chart-verifier", "Verifier flags by type, v1 and v2", desc, h, body)

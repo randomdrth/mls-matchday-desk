@@ -10,19 +10,24 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
 from matchday.site import charts
 from matchday.site.data import (
+    E4_FILE,
     SECTION_LABELS,
-    explorer_matches,
-    filter_index,
+    Labels,
+    build_matches,
     load_club_colors,
+    load_demo_runs,
     load_runs,
+    page_index,
 )
 from matchday.site.palette import DIAGRAM_CARD_BG, css_vars
 from matchday.site.results import build_results
+from matchday.verify.messages import plain_reasons
 
 PKG = Path(__file__).parent
 TEMPLATES = PKG / "templates"
@@ -34,18 +39,19 @@ NAV = [
     {"id": "explorer", "label": "Match explorer", "href": "explorer.html"},
     {"id": "results", "label": "Results", "href": "results.html"},
 ]
-PAGES = ["index.html", "explorer.html", "results.html"]
 
 
 def make_env() -> Environment:
     """Jinja environment shared by the static site and the review page."""
-    return Environment(
+    env = Environment(
         loader=FileSystemLoader(TEMPLATES),
         autoescape=select_autoescape(["html"]),
         undefined=StrictUndefined,
         trim_blocks=True,
         lstrip_blocks=True,
     )
+    env.filters["plain"] = plain_reasons
+    return env
 
 
 def theme_css() -> str:
@@ -65,6 +71,7 @@ def _prepare_out(out: Path) -> None:
             raise FileExistsError(f"{out} is not empty and was not written by matchday site build")
         shutil.rmtree(out)
     (out / "assets" / "fonts").mkdir(parents=True)
+    (out / "matches").mkdir()
     (out / MARKER).write_text("Written by `matchday site build`. Safe to delete.\n")
 
 
@@ -83,21 +90,31 @@ def _json_for_script(data: object) -> str:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
+def start_here(matches: list[dict[str, Any]]) -> dict[str, Any]:
+    """First match (kickoff order) whose main run has a loop rewrite, else the first match."""
+    for m in matches:
+        if any(c["revised"] for c in m["primary"]["claims"]):
+            return m
+    return matches[0]
+
+
 def build_site(root: Path, out: Path) -> list[Path]:
     """Build the site from the repo at `root` into `out`. Returns the page paths."""
+    from matchday.config import settings
+
     root, out = root.resolve(), out.resolve()
     results_dir = root / "evals" / "results"
-    runs = load_runs(results_dir / "claims_e4.jsonl")
-    matches = explorer_matches(runs, load_club_colors())
+    e4_runs = load_runs(results_dir / E4_FILE)
+    demo_runs = load_demo_runs(results_dir)
+    matches = build_matches(e4_runs, demo_runs, load_club_colors(), Labels(results_dir))
     r = build_results(root)
     conds = {c["id"]: c for c in r["e4"]["conditions"]}
     muts = {m["op"]: m for m in r["mutation"]}
-    total_claims = sum(len(x.claims) for x in runs)
 
     env = make_env()
     common = {
         "nav": NAV,
-        "repo_url": _repo_url(),
+        "repo_url": settings.repo_url,
         "asset_prefix": "",
         "r": r,
         "rv": r["review"],
@@ -106,9 +123,10 @@ def build_site(root: Path, out: Path) -> list[Path]:
         "team_swap": muts["TEAM_SWAP"],
         "number_swap": muts["NUMBER_SWAP"],
         "cond_labels": charts.COND_LABELS,
-        "total_claims": total_claims,
+        "matches_count": len(matches),
+        "n_demo": len(demo_runs),
     }
-    pages = {
+    pages: dict[str, tuple[str, dict[str, Any]]] = {
         "index.html": (
             "overview.html",
             {
@@ -116,6 +134,7 @@ def build_site(root: Path, out: Path) -> list[Path]:
                 "page_title": "Verified pregame notes",
                 "description": "Pregame notes drafted by a local model, every claim checked "
                 "in code against the stat it cites.",
+                "start_here": start_here(matches),
             },
         ),
         "explorer.html": (
@@ -123,11 +142,8 @@ def build_site(root: Path, out: Path) -> list[Path]:
             {
                 "page_id": "explorer",
                 "page_title": "Match explorer",
-                "description": "Every claim from the E4 experiment with its checker status "
-                "and cited facts.",
+                "description": "Every match with its drafted notes and checker results.",
                 "matches": matches,
-                "sections": [(k, v) for k, v in SECTION_LABELS.items()],
-                "index_json": _json_for_script(filter_index(matches)),
             },
         ),
         "results.html": (
@@ -146,19 +162,26 @@ def build_site(root: Path, out: Path) -> list[Path]:
             },
         ),
     }
+    for m in matches:
+        pages[f"matches/{m['fixture_id']}.html"] = (
+            "match.html",
+            {
+                "page_id": "match",
+                "page_title": f"{m['home']} vs {m['away']}",
+                "description": f"Drafted notes and checker results for {m['home']} vs {m['away']}.",
+                "asset_prefix": "../",
+                "m": m,
+                "sections": list(SECTION_LABELS.items()),
+                "index_json": _json_for_script(page_index(m)),
+            },
+        )
 
     _prepare_out(out)
     _copy_assets(root, out)
     written = []
     for filename, (template, ctx) in pages.items():
-        html = env.get_template(template).render(**common, **ctx)
+        html = env.get_template(template).render(**{**common, **ctx})
         path = out / filename
         path.write_text(html, encoding="utf-8")
         written.append(path)
     return written
-
-
-def _repo_url() -> str:
-    from matchday.config import settings
-
-    return settings.repo_url

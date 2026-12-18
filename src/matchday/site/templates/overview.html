@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/claims.html" import chip, fact %}
+{% from "partials/claims.html" import chip, fact, checker_message %}
 {% block main %}
 <section class="hero">
   <svg class="center-arc" viewBox="0 0 400 200" aria-hidden="true" focusable="false">
@@ -14,6 +14,16 @@
 </section>
 
 <div class="wrap">
+  <section class="how-to-read" aria-labelledby="read-h">
+    <h2 id="read-h" class="section-title">How to read this</h2>
+    <ol class="steps">
+      <li class="step"><span class="step-num num" aria-hidden="true">1</span><div><h3 class="step-title">A model drafts the notes</h3><p>A small AI model running on a laptop writes pregame notes for a match. It works only from stats computed in advance, and every sentence must point to the stat it uses.</p></div></li>
+      <li class="step"><span class="step-num num" aria-hidden="true">2</span><div><h3 class="step-title">Code checks every claim</h3><p>A checker written in plain code, not AI, compares each sentence with the stat it points to. If a number or a name does not match, the sentence is flagged.</p></div></li>
+      <li class="step"><span class="step-num num" aria-hidden="true">3</span><div><h3 class="step-title">A person reviews the flags</h3><p>Flags are not always right. A person reads what was flagged, then approves, edits or deletes it before anything is published.</p></div></li>
+    </ol>
+    <p class="start-here"><a class="btn-link" href="matches/{{ start_here.fixture_id }}.html">Start here: {{ start_here.home }} vs {{ start_here.away }}</a> <span class="muted">One match, with its notes, the facts behind them and what the checker found.</span></p>
+  </section>
+
   <section aria-labelledby="headline-h">
     <h2 id="headline-h" class="section-title">Headline results</h2>
     <ul class="stat-cards">
@@ -48,7 +58,8 @@
       <div class="pair-col">
         <h3 class="pair-head">Claim</h3>
         <p class="claim-quote">{{ r.caught_example.claim }}</p>
-        <p>{{ chip("flagged", "Flagged") }} <span class="muted reason">{{ r.caught_example.reason }}</span></p>
+        <p>{{ chip("flagged", "Flagged") }}</p>
+        {{ checker_message(r.caught_example.reason|plain, r.caught_example.reason) }}
       </div>
       <div class="pair-col">
         <h3 class="pair-head">Cited fact</h3>
@@ -56,7 +67,7 @@
       </div>
       <p class="pair-foot">Human label: {{ r.caught_example.label }}. "6 matches without a win in their last 5" contradicts itself, and the fact is a last-5 record. From the 4B model, loop off, run <code class="src">{{ r.caught_example.run }}</code>.</p>
     </div>
-    <p class="next-links"><a href="explorer.html">Browse all {{ total_claims }} E4 claims</a> <span aria-hidden="true">·</span> <a href="results.html">See the full results</a></p>
+    <p class="next-links"><a href="explorer.html">Browse all {{ matches_count }} matches</a> <span aria-hidden="true">·</span> <a href="results.html">See the full results</a></p>
   </section>
 </div>
 {% endblock %}
