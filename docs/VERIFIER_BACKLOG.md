@@ -167,3 +167,11 @@ A claim can be true and cited but selective. The verifier checks support, not ba
 - Cited fact: "Inter Miami CF has won 9, Toronto FC has won 2, with 2 draws in 13 meetings since their first meeting in 2020, regular season only."
 - Status: VERIFIED (labeled OK)
 - Source: `review_e4_sample.csv`, run `50db9cd8`, claim C06.
+
+### 12. "Leads [team]" against a tied or non-leading scorer
+
+Step 11a added `team_lead` to PLAYER_SCORING facts ("sole", "tied" or "none" as of kickoff). The verifier does not read it. The sole-position check in CONTEXT matches league position only ("MLS leader", "leads MLS", "top of MLS"), so a claim that a player leads the team passes when the cited fact shows a tie or another leader.
+
+- Example (constructed, not from E4): "Zavier Gozo leads Real Salt Lake with 6 goals this season." citing "Zavier Gozo is tied for the Real Salt Lake lead with 6 goals this season (4 in his last 5 appearances)." Expected: FAILED (CONTEXT). v2 result: VERIFIED.
+- Proposed check: a claim that says a player leads a team ("leads [team]", "[team]'s leading scorer", "top scorer for [team]") fails CONTEXT when no cited PLAYER_SCORING fact for that player and team has `team_lead` "sole". This mirrors the league sole-position check. A "tied" fact supports "is tied for the [team] lead".
+- Source: step 11a review. E4 run records predate `team_lead`, so E4 has no instance.
