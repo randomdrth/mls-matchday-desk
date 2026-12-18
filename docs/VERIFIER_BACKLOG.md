@@ -1,6 +1,6 @@
 # Verifier v3 backlog
 
-Candidates for verifier v3. None is built. Results for v2 are in [REPORT.md](../evals/results/REPORT.md). Mutation operators are defined in [MUTATIONS.md](../evals/MUTATIONS.md).
+Candidates for verifier v3. None is built. Results for v2 and for E4 are in [REPORT.md](../evals/results/REPORT.md). Mutation operators are defined in [MUTATIONS.md](../evals/MUTATIONS.md).
 
 ## Evaluation rule
 
@@ -8,7 +8,7 @@ v3 must be evaluated on a new held-out fixture set. The current one (`evals/fixt
 
 ## Candidates
 
-Examples are quoted from the review CSVs in `evals/results/`. "Status" is the v2 verifier result.
+Examples are quoted from the review CSVs in `evals/results/`. "Status" is the v2 verifier result. Items 8 to 11 come from the E4 experiment (`review_e4_*.csv`, `claims_e4.jsonl`). The E4 labels are LLM-drafted and confirmed by the author.
 
 ### 1. "Away from home" skips the location check
 
@@ -111,3 +111,55 @@ The verifier does not check comparisons such as "leads". A claim can rank a play
 - Status: VERIFIED (should be flagged). The comparison may be true, but the cited fact does not support it.
 - Source: `runs/runs.jsonl` (local, not committed), run `4e120b98`, claim C7.
 - How found: the 9c smoke test.
+
+### 8. Fact-engine gaps: true claims the facts cannot support
+
+This is a gap in the facts, not in the verifier. In E4, all 8 rows labeled as unsupported additions (MISS_MINOR or TP_MINOR) were checked against the match data, and all 8 are true (`true_in_data`). The model adds context that is correct but that no fact states. Two gaps cover most of them.
+
+STREAK facts do not say when the whole streak falls within the current season:
+
+- Claim: "Both teams have been in scoring runs this season, with CF Montréal hitting 4 consecutive matches and Orlando City SC recording 3."
+- Cited facts: "CF Montréal has scored in 4 consecutive matches." and "Orlando City SC has scored in 3 consecutive matches."
+- Status: VERIFIED (labeled MISS_MINOR; true in the match data)
+- Source: `review_e4_sample.csv`, run `a9872893`, claim C02.
+- The same gap gives the season-scope rows in items 3 and 6, for example Seattle and Real Salt Lake "winless in the 2026 regular season" (`review_e4_flagged.csv`, runs `7833bfb9` and `deb8ef07`, claim C02).
+
+No fact says a player leads the team in goals:
+
+- Claim: "Petar Musa leads FC Dallas with 10 goals this season, including 3 in his last 5 appearances. F1"
+- Cited fact: "Petar Musa has scored 10 goals for FC Dallas this season (3 in his last 5 appearances)."
+- Status: VERIFIED (labeled MISS_MINOR; true in the match data)
+- Source: `review_e4_sample.csv`, run `5cce6e00`, claim C6. Item 7 has the same shape.
+
+A season flag on STREAK facts and a team-leader flag on PLAYER_SCORING facts would let these claims cite support. Until then the verifier should keep flagging them.
+
+### 9. False flags make the loop delete or rewrite correct claims
+
+The loop treats every flag as an error. When the flag is false (item 2), the model deletes a correct claim or rewrites it. E4, 4B model with the loop, both repeats:
+
+- 4 of the 7 drops were "New York time" claims, which are correct. Example: "The match kicks off in New York time on May 24, 2026." (FAILED, names not tied to fixture: ['New York']; dropped in runs `8f1a39ff` and `ce6fbea6`, claim C2).
+- 3 of the 5 distinct loop fixes were rewrites of "New York time" claims. Example: "The match kicks off on September 26, 2026 in New York time." became "The match kicks off on September 26, 2026 at 8:30 PM ET." (`review_e4_fixed.csv`, runs `f131434a` and `91b68493`, claim C02). Both versions are correct.
+- The other 2 fixes: one removed an unsupported year and is correct; one is still unsupported (item 6).
+
+The loop's lower error rate therefore partly measures the checker's false flags, not wrong claims. A drop also removes a correct line from the note. Fixing item 2 is the cheapest way to reduce this.
+
+### 10. Citation labels in claim text
+
+The 9B model writes the prompt's fact labels into the claim text in 15.1% to 27.3% of its claims per E4 condition and repeat. The 4B model did not do this in E4. The verifier passes these claims, because "F2" is neither a checked number nor a name.
+
+- Claim: "Brian White has scored 8 goals for Vancouver Whitecaps FC this season with 3 in his last 5 appearances. F2"
+- Cited fact: "Brian White has scored 8 goals for Vancouver Whitecaps FC this season (3 in his last 5 appearances)."
+- Status: VERIFIED (labeled OK on content)
+- Source: `review_e4_sample.csv`, run `53c0eb74`, claim C7. Also run `2b7fff30`, claim C10 ("F8").
+- How found: E4 sample review, then a count over `claims_e4.jsonl` with the pattern `\bF\d+\b` (in `evals/report.py`).
+
+A check could flag any fact label left in the text. The text could also be cleaned in code before verification, but a check makes the problem visible in the run log.
+
+### 11. One-sided framing (out of scope)
+
+A claim can be true and cited but selective. The verifier checks support, not balance, and this stays out of its scope. A reviewer must catch it.
+
+- Claim: "Toronto FC has won 2 games against Inter Miami CF since their first meeting in 2020."
+- Cited fact: "Inter Miami CF has won 9, Toronto FC has won 2, with 2 draws in 13 meetings since their first meeting in 2020, regular season only."
+- Status: VERIFIED (labeled OK)
+- Source: `review_e4_sample.csv`, run `50db9cd8`, claim C06.

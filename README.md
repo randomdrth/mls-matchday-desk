@@ -20,18 +20,38 @@ The agent surfaces the most interesting stats and storylines for a given fixture
 - LangGraph agent drafting cited notes with local Qwen 3.5 4B and 9B via Ollama
 - JSONL run log with per-node timings, token counts, git sha, and dirty flag
 - Code-only claim verifier (CITATION, NUMBER, NAME, CONTEXT, UNSUPPORTED error types)
-- Verify-revise loop (max 2 rounds, off by default). Its effect on quality has not been measured yet
+- Verify-revise loop (max 2 rounds, off by default)
+- Model experiment (E4): 4B vs 9B, loop off vs on, 160 runs on 20 fixtures not used in development, with labeled loop fixes, flags and a sample of passed claims
 - Verifier evals: injected-error recall, and labeled review of real drafts on a dev set and a held-out set
 - Human review from the command line: approve, reject, edit or drop claims. A draft waits in a SQLite checkpoint until reviewed, and every action is logged
 
 **In progress**
 - FastAPI endpoints and a review page
-- Remaining evals: whether a verify-revise loop makes a 4B local model as reliable as a 9B; golden Q&A, error attribution, retrieval check
+- Remaining evals: golden Q&A, error attribution, retrieval check
 - pgvector retriever (currently using in-memory salience index)
 
 ## Results
 
 Full tables, definitions and examples: [evals/results/REPORT.md](evals/results/REPORT.md).
+
+### Model experiment (E4)
+
+Question: does the verify-revise loop let the 4B model match the 9B model? The design and decision rule were committed before any run ([evals/EXPERIMENT.md](evals/EXPERIMENT.md)).
+
+| Condition (mean of 2 repeats) | Checker error rate | Verified claims/note | Total tokens/note |
+|---|---|---|---|
+| 4B, loop off | 2.8% | 12.90 | 1971 |
+| 4B, loop on | 0.0% | 13.12 | 2345 |
+| 9B, loop off | 0.0% | 11.38 | 1879 |
+| 9B, loop on | 0.2% | 11.45 | 1944 |
+
+- With the loop, the 4B model matched the 9B model on the checker's error rate (0.0% in both repeats) and on verified claims per note, using 24.8% more tokens per note.
+- The loop made only 5 distinct fixes, fewer than the 10 needed to judge whether its changes are true. The pre-registered result is **inconclusive on truth**.
+- Most loop changes were rewrites or deletions of checker false flags. 3 of the 5 fixes rewrote correct "New York time" claims, and 4 of the 7 drops deleted them. 1 fix is still unsupported.
+- All 8 claims labeled as unsupported additions are true in the match data; the facts just do not state them. There were 2 distinct real errors among the labeled claims.
+- The checker's error rate favors the loop, because the loop revises until the checker passes. Labels are LLM-drafted and confirmed by the author. Latency varies with laptop heat and is not compared here.
+
+### Verifier
 
 | Verifier v2 | Total claims | Flags | False flags | Real errors | Unsupported additions | Sampled misses |
 |---|---|---|---|---|---|---|
