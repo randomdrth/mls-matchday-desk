@@ -204,6 +204,9 @@ class RunRecord(BaseModel):
     # One count for the draft, then one per revise round. None in records written before
     # duplicates were removed.
     duplicates_removed: list[int] | None = None
+    # Fact labels (F0, F1, ...) removed from claim text: one count for the draft, then
+    # one per revise round. None in records written before labels were stripped.
+    labels_stripped: list[int] | None = None
     review: ReviewRecord | None = None  # None in records written before review existed
 
 

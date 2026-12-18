@@ -938,6 +938,21 @@ def _build_consistency_facts() -> list[Fact]:
     store3 = _make_store(_games(), player_xg=pxg)
     all_facts += player_scoring.generate(store3, fx)
 
+    # Player scoring with a tie for the team lead (p1 and p2 on 4 goals)
+    pxg_tie = _player_xg(
+        *[("p1", f"g{i}", "tA", T[i], 1, "2026") for i in range(4)],
+        *[("p2", f"g{i}", "tA", T[i], 1, "2026") for i in range(4)],
+    )
+    all_facts += player_scoring.generate(_make_store(_games(), player_xg=pxg_tie), fx)
+
+    # Streak that crosses seasons (unscoped) next to the season-scoped ones above
+    games_cross = _games(
+        ("c1", T[0], "tA", "tB", 2, 0, "2025", False),
+        ("c2", T[1], "tA", "tB", 2, 0, "2026", False),
+        ("c3", T[2], "tA", "tB", 2, 0, "2026", False),
+    )
+    all_facts += streak.generate(_make_store(games_cross), fx)
+
     return all_facts
 
 
@@ -963,7 +978,14 @@ def test_numbers_in_text_match_display():
 # Leakage test: source game_ids all strictly before kickoff
 # ---------------------------------------------------------------------------
 
-FIXTURES_PATH = Path(__file__).parent.parent / "evals" / "fixtures.json"
+EVALS_DIR = Path(__file__).parent.parent / "evals"
+# Every fixture set the evals use: (file, key).
+FIXTURE_SETS = [
+    ("fixtures.json", "eval"),
+    ("fixtures.json", "demo"),
+    ("fixtures_heldout.json", "heldout"),
+    ("fixtures_experiment.json", "experiment"),
+]
 DATA_DIR = Path(__file__).parent.parent / "data"
 
 
@@ -972,14 +994,18 @@ DATA_DIR = Path(__file__).parent.parent / "data"
     reason=f"data/ directory not found at {DATA_DIR} -- run scripts/build_cache.py first",
 )
 def test_leakage_all_eval_fixtures():
-    """For every eval fixture, every source game_id in every fact is strictly before kickoff."""
+    """For every fixture in every eval set, every source game_id in every fact is
+    strictly before kickoff. PLAYER_SCORING sources include the team games used for
+    the team_lead comparison."""
     store = DataStore.from_parquet(DATA_DIR)
-    fixtures_data = json.loads(FIXTURES_PATH.read_text())
+    fx_dicts = [
+        fx for name, key in FIXTURE_SETS for fx in json.loads((EVALS_DIR / name).read_text())[key]
+    ]
 
     leaks: list[str] = []
     skipped: list[str] = []
 
-    for fx_dict in fixtures_data["eval"]:
+    for fx_dict in fx_dicts:
         from datetime import datetime, timezone
 
         kickoff = datetime.fromisoformat(fx_dict["kickoff"])

@@ -133,6 +133,8 @@ No fact says a player leads the team in goals:
 
 A season flag on STREAK facts and a team-leader flag on PLAYER_SCORING facts would let these claims cite support. Until then the verifier should keep flagging them.
 
+Status (step 11a): done for new runs. STREAK facts whose games are all in the current regular season end with ", all in the 2026 regular season." (`season_scoped`, `display.season_year`). PLAYER_SCORING carries `team_lead` (sole, tied or none), and the text says "leads" or "is tied for the ... lead". E4 run records keep their old facts, so E4 results do not change.
+
 ### 9. False flags make the loop delete or rewrite correct claims
 
 The loop treats every flag as an error. When the flag is false (item 2), the model deletes a correct claim or rewrites it. E4, 4B model with the loop, both repeats:
@@ -154,6 +156,8 @@ The 9B model writes the prompt's fact labels into the claim text in 15.1% to 27.
 - How found: E4 sample review, then a count over `claims_e4.jsonl` with the pattern `\bF\d+\b` (in `evals/report.py`).
 
 A check could flag any fact label left in the text. The text could also be cleaned in code before verification, but a check makes the problem visible in the run log.
+
+Status (step 11a): code strips the labels after draft and after each applied revise fix, and the run record counts them per round in `labels_stripped`. That count keeps the problem visible without a verifier check. E4 run records are unchanged.
 
 ### 11. One-sided framing (out of scope)
 

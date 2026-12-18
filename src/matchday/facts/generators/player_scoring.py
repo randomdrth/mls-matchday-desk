@@ -1,4 +1,9 @@
-"""PLAYER_SCORING generator: top 3 scorers per team (>= 3 goals), season total and last 5."""
+"""PLAYER_SCORING generator: top 3 scorers per team (>= 3 goals), season total and last 5.
+
+Team lead: `team_lead` is "sole" when the player has more season goals for the team than
+any teammate as of kickoff, "tied" when one or more teammates have the same top total,
+and "none" otherwise. The text states the lead only for "sole" and "tied".
+"""
 
 from __future__ import annotations
 
@@ -42,6 +47,10 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
             continue
 
         top3 = totals.head(3)
+        team_max = int(totals["season_goals"].max())
+        n_at_max = totals.filter(pl.col("season_goals") == team_max).height
+        # Every team game this season that the comparison used (for source and leakage).
+        team_game_ids = sorted(set(pxg["game_id"].to_list()))
 
         for prow in top3.iter_rows(named=True):
             pid: str = prow["player_id"]
@@ -59,20 +68,25 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
             last5_goals = int(last5["goals"].sum())
             last5_apps = len(last5)
 
-            text = (
-                f"{pname} has scored {season_goals} goals for {tname} this season "
-                f"({last5_goals} in his last {last5_apps} appearances)."
-            )
+            team_lead = _team_lead(season_goals, team_max, n_at_max)
+            text = _scoring_text(pname, tname, season_goals, last5_goals, last5_apps, team_lead)
 
             # salience: goals per game normalized to 0.8 g/game = 1.0
             goals_per_game = season_goals / appearances if appearances > 0 else 0.0
             salience = min(goals_per_game / 0.8, 1.0)
 
-            values: dict = {
+            # fact_id hashes the identity keys only, so ids do not change with the flag.
+            id_values: dict = {
                 "season_goals": season_goals,
                 "last5_goals": last5_goals,
                 "last5_apps": last5_apps,
             }
+            values: dict = {**id_values, "team_lead": team_lead}
+            qualifiers = [f"{fixture.season_name} season"]
+            if team_lead == "sole":
+                qualifiers.append("team leader")
+            elif team_lead == "tied":
+                qualifiers.append("tied for team lead")
             display: dict[str, str] = {
                 "season_goals": str(season_goals),
                 "last5_goals": str(last5_goals),
@@ -82,7 +96,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
 
             facts.append(
                 Fact(
-                    fact_id=fact_id(fixture.game_id, FactType.PLAYER_SCORING, pid, values),
+                    fact_id=fact_id(fixture.game_id, FactType.PLAYER_SCORING, pid, id_values),
                     fixture_id=fixture.game_id,
                     fact_type=FactType.PLAYER_SCORING,
                     as_of=fixture.kickoff,
@@ -93,7 +107,7 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
                     text=text,
                     values=values,
                     display=display,
-                    qualifiers=[f"{fixture.season_name} season"],
+                    qualifiers=qualifiers,
                     salience=round(salience, 4),
                     source=SourceRef(
                         table="player_xgoals_by_game",
@@ -102,9 +116,27 @@ def generate(store: DataStore, fixture: Fixture) -> list[Fact]:
                             "player_id": pid,
                             "season_name": fixture.season_name,
                         },
-                        game_ids=p_rows["game_id"].to_list(),
+                        game_ids=team_game_ids,
                     ),
                 )
             )
 
     return facts
+
+
+def _team_lead(goals: int, team_max: int, n_at_max: int) -> str:
+    """Return "sole", "tied" or "none" for a player's season goals against the team top."""
+    if goals < team_max:
+        return "none"
+    return "sole" if n_at_max == 1 else "tied"
+
+
+def _scoring_text(
+    pname: str, tname: str, goals: int, last5_goals: int, last5_apps: int, team_lead: str
+) -> str:
+    recent = f"({last5_goals} in his last {last5_apps} appearances)"
+    if team_lead == "sole":
+        return f"{pname} leads {tname} with {goals} goals this season {recent}."
+    if team_lead == "tied":
+        return f"{pname} is tied for the {tname} lead with {goals} goals this season {recent}."
+    return f"{pname} has scored {goals} goals for {tname} this season {recent}."

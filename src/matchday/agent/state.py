@@ -93,6 +93,7 @@ class AgentState(TypedDict):
     round_counts: list[dict[str, Any]]  # RoundCounts serialized, one per verify call
     revisions: list[dict[str, Any]]  # RevisionAction serialized
     duplicates_removed: list[int]  # one count for the draft, then one per revise round
+    labels_stripped: list[int]  # fact labels removed from claim text, same shape
 
     # Run metadata (set at graph entry)
     run_id: str

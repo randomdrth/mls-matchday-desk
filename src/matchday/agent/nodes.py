@@ -26,6 +26,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import interrupt
 
+from matchday.agent.labels import strip_claim_labels, strip_labels
 from matchday.agent.prompts import (
     DRAFT_SYSTEM,
     DRAFT_USER,
@@ -349,7 +350,8 @@ async def draft(state: AgentState, config: RunnableConfig) -> dict:
 
     After drafting, map label refs (F1, F3...) back to full fact_ids.
     Unknown labels are kept as-is so the verifier can flag them later.
-    Duplicate claims are removed and counted.
+    Fact labels copied into claim text are stripped and counted, then
+    duplicate claims are removed and counted.
     """
     _log("draft", "start (LLM call)")
     t0 = time.monotonic()
@@ -388,16 +390,22 @@ async def draft(state: AgentState, config: RunnableConfig) -> dict:
         for claim in parsed.claims:
             mapped_ids = [label_map.get(fid, fid) for fid in claim.fact_ids]
             claims.append(claim.model_copy(update={"fact_ids": mapped_ids}).model_dump())
+    claims, n_labels = strip_claim_labels(claims)
     claims, duplicates = _remove_duplicates(_unique_claim_ids(claims))
     draft_dict = {"fixture_id": state["fixture_id"], "claims": claims}
 
     elapsed = round(time.monotonic() - t0, 3)
-    _log("draft", f"done in {elapsed}s -- {len(claims)} claims, {len(duplicates)} duplicates")
+    _log(
+        "draft",
+        f"done in {elapsed}s -- {len(claims)} claims, {len(duplicates)} duplicates, "
+        f"{n_labels} labels stripped",
+    )
     timings = dict(state.get("node_timings") or {})
     timings["draft"] = elapsed
     return {
         "draft": draft_dict,
         "duplicates_removed": [len(duplicates)],
+        "labels_stripped": [n_labels],
         "node_timings": timings,
         **llm_update,
     }
@@ -506,13 +514,19 @@ async def revise(state: AgentState, config: RunnableConfig) -> dict:
     )
 
     # First entry per sent claim wins; anything else is recorded but not applied.
+    # Labels are stripped from applied fixes only; the count covers those.
     decisions: dict[str, tuple[str, ClaimContent]] = {}
     actions: list[RevisionAction] = []
+    n_labels = 0
     for rev in parsed.revisions if parsed else []:
         content = ClaimContent(
             text=rev.text, fact_ids=[label_map.get(fid, fid) for fid in rev.fact_ids]
         )
         if rev.claim_id in rejected and rev.claim_id not in decisions:
+            if rev.action == "fix":
+                text, n = strip_labels(content.text)
+                n_labels += n
+                content = content.model_copy(update={"text": text})
             decisions[rev.claim_id] = (rev.action, content)
         else:
             actions.append(
@@ -565,7 +579,7 @@ async def revise(state: AgentState, config: RunnableConfig) -> dict:
     _log(
         "revise",
         f"round {round_no} done in {elapsed}s -- sent={len(rejected)} dropped={n_drop} "
-        f"duplicates={len(duplicates)} changed={changed}"
+        f"duplicates={len(duplicates)} labels={n_labels} changed={changed}"
         + (" (parse failure)" if parsed is None else ""),
     )
     return {
@@ -573,6 +587,7 @@ async def revise(state: AgentState, config: RunnableConfig) -> dict:
         "revise_count": round_no,
         "revise_changed": changed,
         "duplicates_removed": [*(state.get("duplicates_removed") or []), len(duplicates)],
+        "labels_stripped": [*(state.get("labels_stripped") or []), n_labels],
         "revisions": [*(state.get("revisions") or []), *(a.model_dump() for a in actions)],
         "node_timings": _add_timing(state, "revise", elapsed),
         **llm_update,
@@ -708,6 +723,7 @@ async def finalize(state: AgentState, config: RunnableConfig) -> dict:
         round_counts=state.get("round_counts") or [],
         revisions=state.get("revisions") or [],
         duplicates_removed=state.get("duplicates_removed"),
+        labels_stripped=state.get("labels_stripped"),
         review=state.get("review"),
     )
     write_run(record, runs_dir)
