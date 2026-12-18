@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "partials/claims.html" import chip, fact %}
+{% block main %}
+<section class="hero">
+  <svg class="center-arc" viewBox="0 0 400 200" aria-hidden="true" focusable="false">
+    <path d="M 20 200 A 180 180 0 0 1 380 200"/>
+    <line x1="0" y1="199.5" x2="400" y2="199.5"/>
+  </svg>
+  <div class="wrap">
+    <p class="eyebrow">MLS pregame notes</p>
+    <h1>Drafted by a local model. Every claim checked in code against the stat it cites.</h1>
+    <p class="lede">Assumed user: league and club communications staff who write pregame notes before each match. This workflow is an assumption based on common practice in US pro sports, not inside knowledge of MLS. The tool drafts notes with cited facts so a person can review and approve instead of compiling from scratch.</p>
+  </div>
+</section>
+
+<div class="wrap">
+  <section aria-labelledby="headline-h">
+    <h2 id="headline-h" class="section-title">Headline results</h2>
+    <ul class="stat-cards">
+      <li class="stat-card">
+        <p class="stat-num num">{{ r.review.v1_dev.false }} to {{ r.review.v2_dev.false }}</p>
+        <p class="stat-label">Verifier false flags on the dev set, v1 to v2</p>
+        <p class="stat-note">{{ r.review.v1_dev.claims }} and {{ r.review.v2_dev.claims }} claims. On the held-out set v2 raised {{ r.review.v2_heldout.flags }} flags, {{ r.review.v2_heldout.false }} false.</p>
+      </li>
+      <li class="stat-card">
+        <p class="stat-num num">{{ team_swap.recall_label }}</p>
+        <p class="stat-label">Swapped teams and swapped numbers caught</p>
+        <p class="stat-note">{{ team_swap.caught }} of {{ team_swap.n }} team swaps and {{ number_swap.caught }} of {{ number_swap.n }} number swaps. The verifier checks that names and numbers are allowed, not that they belong together.</p>
+      </li>
+      <li class="stat-card">
+        <p class="stat-num num">{{ r.e4.extra_tokens_label }}</p>
+        <p class="stat-label">Tokens for 4B with the loop to match 9B on checker error rate</p>
+        <p class="stat-note">{{ small_on.err_mean_label }} vs {{ large_off.err_mean_label }} checker error rate. Pre-registered result: {{ r.e4.verdict.overall }}, with {{ r.e4.verdict.fixes }} distinct fixes, fewer than the 10 needed to judge.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="how-h">
+    <h2 id="how-h" class="section-title">How it works</h2>
+    <figure class="diagram-card">
+      <img src="assets/architecture.svg" width="1200" height="640" alt="Pipeline diagram. American Soccer Analysis data is cached locally. A code-only fact engine computes facts from games before kickoff. An MCP server exposes them as typed tools. A LangGraph agent on local Qwen models plans, retrieves labeled facts and drafts claims that cite them. Code verifies every claim, an optional loop revises failed claims, and a person reviews before notes are final. Every run writes a log used by the evals.">
+    </figure>
+  </section>
+
+  <section aria-labelledby="caught-h">
+    <h2 id="caught-h" class="section-title">A real error the verifier caught</h2>
+    <div class="pair-card">
+      <div class="pair-col">
+        <h3 class="pair-head">Claim</h3>
+        <p class="claim-quote">{{ r.caught_example.claim }}</p>
+        <p>{{ chip("flagged", "Flagged") }} <span class="muted reason">{{ r.caught_example.reason }}</span></p>
+      </div>
+      <div class="pair-col">
+        <h3 class="pair-head">Cited fact</h3>
+        <ul class="facts">{% for f in r.caught_example.facts %}<li class="fact"><p class="fact-text">{{ f }}</p></li>{% endfor %}</ul>
+      </div>
+      <p class="pair-foot">Human label: {{ r.caught_example.label }}. "6 matches without a win in their last 5" contradicts itself, and the fact is a last-5 record. From the 4B model, loop off, run <code class="src">{{ r.caught_example.run }}</code>.</p>
+    </div>
+    <p class="next-links"><a href="explorer.html">Browse all {{ total_claims }} E4 claims</a> <span aria-hidden="true">·</span> <a href="results.html">See the full results</a></p>
+  </section>
+</div>
+{% endblock %}

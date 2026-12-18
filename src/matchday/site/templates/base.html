@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>{% block title %}{{ page_title }}{% endblock %} · Matchday Desk</title>
+<meta name="description" content="{{ description }}">
+<script>try{var t=localStorage.getItem("matchday-theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}}catch(e){}</script>
+<link rel="stylesheet" href="{{ asset_prefix }}assets/theme.css">
+<link rel="stylesheet" href="{{ asset_prefix }}assets/site.css">
+</head>
+<body class="page-{{ page_id }}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="wordmark" href="{{ asset_prefix }}index.html">Matchday Desk</a>
+    <nav aria-label="Main">
+      <ul>
+        {% for p in nav %}
+        <li><a href="{{ asset_prefix }}{{ p.href }}"{% if p.id == page_id %} aria-current="page"{% endif %}>{{ p.label }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+    <button type="button" class="theme-toggle" id="theme-toggle" hidden aria-label="Switch color theme">
+      <span class="theme-toggle-label">Theme</span>
+    </button>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+{% block main %}{% endblock %}
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Independent portfolio project. Not affiliated with or endorsed by Major League Soccer. Data from American Soccer Analysis.</p>
+    <p><a href="{{ repo_url }}">Source code on GitHub</a></p>
+  </div>
+</footer>
+<script src="{{ asset_prefix }}assets/site.js"></script>
+</body>
+</html>

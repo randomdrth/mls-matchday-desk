@@ -32,6 +32,7 @@ uv run python evals/export_claims.py --experiment e4  # needs all 160 E4 runs
 uv run python evals/make_review_e4.py     # claims_e4.jsonl -> review_e4_*.csv, never overwrites
 uv run python evals/report.py             # reads only evals/results/
 uv run python evals/scan_binding.py       # binding error scan, reads only evals/results/
+uv run matchday site build                # static demo site -> site/, committed files only
 ```
 Keep this list current when commands change.
 

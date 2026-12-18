@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "partials/claims.html" import chip %}
+{% macro figure(id, heading, svg, takeaway) -%}
+<section class="result" aria-labelledby="{{ id }}-h">
+  <h2 id="{{ id }}-h" class="section-title">{{ heading }}</h2>
+  <figure class="chart-card">
+    {{ svg|safe }}
+    <figcaption><p class="takeaway">{{ takeaway }}</p></figcaption>
+    <details class="data-table">
+      <summary>Data table</summary>
+      {{ caller() }}
+    </details>
+  </figure>
+</section>
+{%- endmacro %}
+{% block main %}
+<div class="wrap">
+  <h1 class="page-title">Results</h1>
+  <p class="lede">Every number on this page comes from the committed eval files, computed by the same code that writes <a href="{{ repo_url }}/blob/main/evals/results/REPORT.md">REPORT.md</a>. Labels were drafted by an LLM; v2 and E4 labels were confirmed by the author, v1 labels were not, except four rows.</p>
+
+  {% call figure("verifier", "Verifier v1 vs v2", charts.verifier,
+    "False flags on the dev set fell from " ~ rv.v1_dev.false ~ " to " ~ rv.v2_dev.false ~ " between v1 and v2. On the held-out set, v2 raised " ~ rv.v2_heldout.flags ~ " flags, " ~ rv.v2_heldout.false ~ " of them false.") %}
+  <table>
+    <thead><tr><th scope="col">Verifier and set</th><th scope="col">Total claims</th><th scope="col">Flags</th><th scope="col">False flags</th><th scope="col">Real errors</th><th scope="col">Unsupported additions</th></tr></thead>
+    <tbody>
+    {% for name, s in [("v1, dev set", rv.v1_dev), ("v2, dev set", rv.v2_dev), ("v2, held-out set", rv.v2_heldout)] %}
+    <tr><th scope="row">{{ name }}</th><td class="num">{{ s.claims }}</td><td class="num">{{ s.flags }}</td><td class="num">{{ s.false }}</td><td class="num">{{ s.real }}</td><td class="num">{{ s.minor }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="table-note">v1 and v2 were scored on separate drafts of the same 20 fixtures. v2 was built after reviewing v1 flags on the dev set, so the held-out set is the fairer test.</p>
+  {% endcall %}
+
+  {% call figure("mutation", "Injected errors caught, by operator", charts.mutation,
+    "Wrong numbers, names and citations were all caught. Swapped teams (" ~ team_swap.caught ~ " of " ~ team_swap.n ~ ") and swapped numbers (" ~ number_swap.caught ~ " of " ~ number_swap.n ~ ") never were: the verifier checks that each name and number is allowed, not that they belong together.") %}
+  <table>
+    <thead><tr><th scope="col">Operator</th><th scope="col">Injected</th><th scope="col">Caught</th><th scope="col">Recall</th></tr></thead>
+    <tbody>
+    {% for m in r.mutation %}<tr><th scope="row">{{ m.op }}</th><td class="num">{{ m.n }}</td><td class="num">{{ m.caught }}</td><td class="num">{{ m.recall_label }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% endcall %}
+
+  {% call figure("e4", "Checker error rate, 4B vs 9B, loop off and on", charts.e4,
+    "With the loop, the 4B model's checker error rate was " ~ small_on.repeats[0].err_label ~ " in both repeats, the same as the 9B model without it. The pre-registered result is " ~ r.e4.verdict.overall ~ ": " ~ r.e4.verdict.fixes ~ " distinct loop fixes, fewer than the 10 needed to judge.") %}
+  <table>
+    <thead><tr><th scope="col">Condition</th><th scope="col">Seed 42</th><th scope="col">Seed 43</th><th scope="col">Mean</th><th scope="col">Verified claims/note</th></tr></thead>
+    <tbody>
+    {% for c in r.e4.conditions %}<tr><th scope="row">{{ cond_labels[c.id] }}</th>{% for rp in c.repeats %}<td class="num">{{ rp.err_label }} ({{ rp.bad }}/{{ rp.claims }})</td>{% endfor %}<td class="num">{{ c.err_mean_label }}</td><td class="num">{{ c.verified_mean }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="table-note">The checker's error rate favors the loop, because the loop revises until the checker passes.</p>
+  {% endcall %}
+
+  {% call figure("loop", "What the loop changed within the same runs", charts.loop,
+    "The loop took the 4B model from " ~ r.e4.loop[0].before_label.split(" ")[0] ~ " to " ~ r.e4.loop[0].after_label.split(" ")[0] ~ " in both repeats. But " ~ r.e4.ny_fixes ~ " of the " ~ r.e4.fixes ~ " distinct fixes rewrote correct \"New York time\" claims, and " ~ r.e4.fp_drops ~ " of the " ~ r.e4.drops ~ " drops deleted correct claims after checker false flags.") %}
+  <table>
+    <thead><tr><th scope="col">Condition</th><th scope="col">Repeat</th><th scope="col">Error rate, round 0</th><th scope="col">Error rate, last round</th></tr></thead>
+    <tbody>
+    {% for l in r.e4.loop %}<tr><th scope="row">{{ cond_labels[l.condition] }}</th><td>s{{ l.seed }}</td><td class="num">{{ l.before_label }}</td><td class="num">{{ l.after_label }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% endcall %}
+
+  {% call figure("tokens", "Tokens per note", charts.tokens,
+    "4B with the loop used " ~ small_on.tokens_total_label ~ " tokens per note, " ~ r.e4.extra_tokens_label[1:] ~ " more than 9B without the loop (" ~ large_off.tokens_total_label ~ ").") %}
+  <table>
+    <thead><tr><th scope="col">Condition</th><th scope="col">Plan in / out</th><th scope="col">Draft in / out</th><th scope="col">Revise in / out</th><th scope="col">Total</th></tr></thead>
+    <tbody>
+    {% for c in r.e4.conditions %}<tr><th scope="row">{{ cond_labels[c.id] }}</th>{% for st in ["plan", "draft", "revise"] %}<td class="num">{{ c.stage_labels[st] }}</td>{% endfor %}<td class="num">{{ c.tokens_total_label }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="table-note">Means over the two repeats. Latency is not compared: it comes from one laptop and varies with heat.</p>
+  {% endcall %}
+
+  <section aria-labelledby="gallery-h">
+    <h2 id="gallery-h" class="section-title">Blind-spot gallery</h2>
+    <p>Real claims where the verifier's checks fall short. Candidate fixes are in the <a href="{{ repo_url }}/blob/main/docs/VERIFIER_BACKLOG.md">verifier backlog</a>.</p>
+    <ul class="gallery">
+    {% for g in r.gallery %}
+      <li class="pair-card">
+        <h3 class="pair-title">{{ g.title }}</h3>
+        <div class="pair-col">
+          <h4 class="pair-head">Claim</h4>
+          <p class="claim-quote">{{ g.claim }}</p>
+          <p>{% if g.status == "VERIFIED" %}{{ chip("verified", "Verified") }}{% else %}{{ chip("flagged", "Flagged") }}{% endif %}{% if g.reason %} <span class="muted reason">{{ g.reason }}</span>{% endif %}</p>
+        </div>
+        <div class="pair-col">
+          <h4 class="pair-head">Cited {{ "fact" if g.facts|length == 1 else "facts" }}</h4>
+          <ul class="facts">{% for f in g.facts %}<li class="fact"><p class="fact-text">{{ f }}</p></li>{% endfor %}</ul>
+        </div>
+        <div class="pair-foot">
+          <p><strong>Human label:</strong> {{ g.label }}</p>
+          <p>{{ g.why }}</p>
+          <p class="src">Source: {{ g.label_source }}</p>
+        </div>
+      </li>
+    {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

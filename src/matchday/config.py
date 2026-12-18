@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # Ollama
     ollama_base_url: str = "http://localhost:11434"
 
+    # Static demo site
+    site_dir: Path = Path("site")
+    repo_url: str = "https://github.com/randomdrth/mls-matchday-desk"
+
     # Tracing
     tracing: str = "false"
 

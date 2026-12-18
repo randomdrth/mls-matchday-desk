@@ -1,5 +1,6 @@
 import asyncio
 import zoneinfo
+from pathlib import Path
 from typing import Any, NoReturn
 
 import polars as pl
@@ -12,6 +13,8 @@ from matchday.data.store import DataStore
 from matchday.facts.engine import build_facts
 
 app = typer.Typer(help="MLS Matchday Desk CLI")
+site_app = typer.Typer(help="Static demo site")
+app.add_typer(site_app, name="site")
 
 _NY = zoneinfo.ZoneInfo("America/New_York")
 
@@ -338,6 +341,24 @@ def verify(run_id: str) -> None:
     n_fail = sum(1 for r in results if r.status.value == "FAILED")
     n_uns = sum(1 for r in results if r.status.value == "UNSUPPORTED")
     typer.echo(f"Verified: {n_ok}  |  Failed: {n_fail}  |  Unsupported: {n_uns}")
+
+
+@site_app.command("build")
+def site_build(
+    out: Path = typer.Option(None, "--out", help="Output folder (default: SITE_DIR, site/)"),
+) -> None:
+    """Build the static demo site from committed result files only. No model runs."""
+    from matchday.site.build import build_site
+
+    target = out or settings.site_dir
+    try:
+        pages = build_site(Path.cwd(), target)
+    except (FileNotFoundError, FileExistsError, KeyError, ValueError) as e:
+        typer.echo(f"[error] {e}", err=True)
+        raise typer.Exit(1) from e
+    typer.echo(f"Wrote {target.resolve()}")
+    for p in pages:
+        typer.echo(f"  {p.name}  {p.stat().st_size / 1024:.0f} KB")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,36 @@
+# Club primary colors for the small team dots on the demo site.
+# Keys must match team names exactly as they appear in run records.
+# Values are approximate primary colors, set by hand. No crests or logos are used.
+# To check: every value below has not yet been confirmed by the author.
+
+[clubs]
+"Atlanta United FC" = "#80000A"
+"Austin FC" = "#00B140"
+"CF Montréal" = "#0033A1"
+"Charlotte FC" = "#1A85C8"
+"Chicago Fire FC" = "#AF2626"
+"Colorado Rapids" = "#960A2C"
+"Columbus Crew" = "#FEDD00"
+"D.C. United" = "#EF3E42"
+"FC Cincinnati" = "#F05323"
+"FC Dallas" = "#E81F3E"
+"Houston Dynamo FC" = "#FF6B00"
+"Inter Miami CF" = "#F7B5CD"
+"LA Galaxy" = "#00245D"
+"Los Angeles FC" = "#C39E6D"
+"Minnesota United FC" = "#8CD2F4"
+"Nashville SC" = "#ECE83A"
+"New England Revolution" = "#0A2240"
+"New York City FC" = "#6CACE4"
+"New York Red Bulls" = "#ED1E36"
+"Orlando City SC" = "#633492"
+"Philadelphia Union" = "#B19B69"
+"Portland Timbers FC" = "#00482B"
+"Real Salt Lake" = "#B30838"
+"San Diego FC" = "#00A3E0"
+"San Jose Earthquakes" = "#0067B1"
+"Seattle Sounders FC" = "#5D9741"
+"Sporting Kansas City" = "#91B0D5"
+"St. Louis City SC" = "#EC1458"
+"Toronto FC" = "#B81137"
+"Vancouver Whitecaps FC" = "#9DC2EA"
