@@ -54,6 +54,7 @@
       {{ chip(c.status, c.status_label) }}
       <span class="claim-text">{{ c.text }}</span>
       <span class="claim-meta">{{ c.section_label }} · <code>{{ c.claim_id[:12] }}</code>{% if c.revised %} · revised by loop{% endif %}</span>
+      {% if c.human %}<span class="claim-human"><strong>Human review:</strong> {{ c.human.name }}</span>{% endif %}
       <span class="claim-toggle" aria-hidden="true"></span>
     </summary>
     <div class="claim-body">
@@ -63,6 +64,9 @@
         {% elif c.reason %}{{ checker_message(c.plain, c.reason) }}
         {% else %}<p class="plain">Every number and name matches the cited {{ "fact" if c.cited_facts|length == 1 else "facts" }}.</p>{% endif %}
         {% for v in c.revisions %}{{ revision(v) }}{% endfor %}
+        {% if c.human %}<div class="human-note"><h4>Human review</h4>
+        <p><strong>{{ c.human.name[:1]|upper }}{{ c.human.name[1:] }}.</strong> {{ c.human.note }}</p>
+        <p class="src">Source: {{ c.human.source }}</p></div>{% endif %}
       </div>
       <div class="claim-facts">
         <h4>Cited {{ "fact" if c.cited_facts|length == 1 else "facts" }}</h4>

@@ -191,7 +191,8 @@ def _claim_from_jsonl(path: Path, run_prefix: str, claim_id: str) -> dict[str, A
 
 
 LABEL_NAMES = {
-    "MISS": "Real error the verifier missed (MISS)",
+    "MISS": "Real error the checker missed (MISS)",
+    "MISS_MINOR": "Minor error the checker missed (MISS_MINOR)",
     "TP": "Real error, flagged (TP)",
     "FP": "False flag (FP)",
 }
@@ -208,6 +209,7 @@ def _gallery(rep: ModuleType, results_dir: Path) -> list[dict[str, Any]]:
     if len({r["label_group"] for r in houston}) != 1:
         raise ValueError("expected one Houston label group in review_e4_flagged.csv")
     h = houston[0]
+    demo = _row(rep._read_csv("review_demo.csv"), "e05a2959", "C02")
     return [
         {
             "title": "Suárez credited to the other team",
@@ -242,6 +244,19 @@ def _gallery(rep: ModuleType, results_dir: Path) -> list[dict[str, Any]]:
             "label_source": f"human_label in review_e4_flagged.csv, run {h['run_id'][:8]}",
             "why": "Flagged only because 0 and 20 are not in the facts. 16 passed: it is "
             "Guilherme's goal total, used as the team's goals.",
+        },
+        {
+            "title": 'Charlotte and Toronto "winless" this season',
+            "claim": demo["original_text"],
+            "facts": demo["original_cited_facts"].split(" | "),
+            "status": demo["status_before"],
+            "reason": demo["reason_before"],
+            "label": LABEL_NAMES[demo["human_label"]],
+            "label_source": "human_label in review_demo.csv, run e05a2959, claim C02. "
+            "From a targeted check of demo claims likely to be wrong, not a random sample",
+            "why": "Both teams are on winless runs (Toronto 6 matches, Charlotte 5), not "
+            'winless all season. The checker does not check what words like "winless" mean, '
+            "and the only number in the claim, 2026, is in the facts.",
         },
     ]
 

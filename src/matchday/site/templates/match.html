@@ -16,11 +16,12 @@
     <h2 id="legend-h" class="legend-title">How to read this page</h2>
     <div class="legend-grid">
       <dl class="legend-list">
-        <div><dt>{{ chip("verified", "Verified") }}</dt><dd>Every number and name matches the facts the claim cites.</dd></div>
+        <div><dt>{{ chip("verified", "Verified") }}</dt><dd>Every number and name matches the facts the claim cites. The checker does not check what words like 'winless', 'bottom' or 'perfect' mean.</dd></div>
         <div><dt>{{ chip("flagged", "Flagged") }}</dt><dd>The checker found something the cited facts do not support. Flags can be wrong.</dd></div>
         <div><dt>{{ chip("unsupported", "Unsupported") }}</dt><dd>The claim cites no facts at all.</dd></div>
         <div><dt>{{ chip("dropped", "Dropped by loop") }}</dt><dd>The loop deleted the claim after a flag. It is not in the final note.</dd></div>
         <div><dt><span class="tag">Revised by loop</span></dt><dd>The loop rewrote the claim after a flag. Open it to see the changes.</dd></div>
+        <div><dt><span class="tag">Human review</span></dt><dd>A person checked this claim after the run. Only a few demo claims were reviewed, chosen because they looked likely to be wrong.</dd></div>
       </dl>
       <div class="legend-conditions">
         {% if m.has_e4 %}<p>Each match was drafted under four conditions: the 4B or the 9B model, with the loop off or on. The loop sends flagged claims back to the model to fix or delete, up to 2 rounds. Each condition ran twice (seeds 42 and 43).</p>{% endif %}
@@ -39,9 +40,14 @@
     <p class="look-claim">"{{ m.look_for.text }}"</p>
     {% endif %}
     <p>{{ m.look_for.sentence }}</p>
+    {% if m.look_for.human %}
+    <p>{{ m.look_for.human.note }}</p>
+    <p class="look-meta">{{ m.look_for.run_title }}. Human review: {{ m.look_for.human.name }} (<span class="src">{{ m.look_for.human.source }}</span>).</p>
+    {% else %}
     <p class="look-meta">{{ m.look_for.run_title }}.
       {% if m.look_for.flag_label %}Human label for the flag: {{ m.look_for.flag_label }} (<span class="src">{{ m.look_for.label_source }}</span>).{% else %}No human label for the flag.{% endif %}{{ " " }}
       {% if m.look_for.fix_label %}Human label for the rewrite: {{ m.look_for.fix_label }} (<span class="src">review_e4_fixed.csv</span>).{% endif %}</p>
+    {% endif %}
     <p><a href="#{{ m.look_for.dom_id }}" class="look-link" data-open="{{ m.look_for.dom_id }}">Go to this claim</a></p>
   </aside>
   {% else %}

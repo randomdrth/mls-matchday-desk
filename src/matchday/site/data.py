@@ -189,19 +189,31 @@ def _csv(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(f))
 
 
+DEMO_REVIEW_FILE = "review_demo.csv"
+MISS_LABELS = ("MISS", "MISS_MINOR")
+HUMAN_LABEL_NAMES = {
+    "MISS": "real error the checker missed (MISS)",
+    "MISS_MINOR": "minor error the checker missed (MISS_MINOR)",
+    "OK": "correct (OK)",
+}
+
+
 class Labels:
-    """Human labels from the E4 review CSVs.
+    """Human labels from the E4 review CSVs and from review_demo.csv.
 
     flag: label of a flagged claim (FP, TP, TP_MINOR). Matched by run and claim id, or else
     by exact claim text, as REPORT.md does for loop drops (each dropped claim "appears, word
     for word, as a flagged claim in a loop-off run").
     fix: label of a loop rewrite (OK, MISS, MISS_MINOR), by run and claim id.
+    demo: label and note of a demo-run claim, by run and claim id. These come from a
+    targeted check of claims likely to be wrong, not a random sample.
     """
 
     def __init__(self, results_dir: Path | None = None) -> None:
         self.flag_by_id: dict[tuple[str, str], str] = {}
         self.flag_by_text: dict[str, str] = {}
         self.fix_by_id: dict[tuple[str, str], str] = {}
+        self.demo: dict[tuple[str, str], dict[str, str]] = {}
         if results_dir is None:
             return
         for r in _csv(results_dir / "review_e4_flagged.csv"):
@@ -209,6 +221,15 @@ class Labels:
             self.flag_by_text[r["original_text"]] = r["human_label"]
         for r in _csv(results_dir / "review_e4_fixed.csv"):
             self.fix_by_id[(r["run_id"], r["claim_id"])] = r["human_label"]
+        for r in _csv(results_dir / DEMO_REVIEW_FILE):
+            if r["human_label"] not in HUMAN_LABEL_NAMES:
+                raise ValueError(f"{DEMO_REVIEW_FILE}: unknown label {r['human_label']!r}")
+            self.demo[(r["run_id"], r["claim_id"])] = {
+                "label": r["human_label"],
+                "name": HUMAN_LABEL_NAMES[r["human_label"]],
+                "note": r["claude_note"],
+                "source": f"{DEMO_REVIEW_FILE}, run {r['run_id'][:8]}, claim {r['claim_id']}",
+            }
 
     def flag(self, run_id: str, claim_id: str, text: str) -> tuple[str | None, str]:
         """(label, where it came from)."""
@@ -338,6 +359,15 @@ FIX_SENTENCE = {
     "MISS": "A reviewer found the rewrite still wrong.",
 }
 KIND_ORDER = ["revised", "dropped", "flagged", "unsupported"]
+HUMAN_MISS_SENTENCE = {
+    "MISS": "The checker passed this claim, but a person who checked it found a real error.",
+    "MISS_MINOR": "The checker passed this claim, but a person who checked it found a minor error.",
+}
+
+
+def is_human_miss(c: dict[str, Any]) -> bool:
+    h = c.get("human")
+    return bool(h) and h["label"] in MISS_LABELS
 
 
 def _kind(c: dict[str, Any]) -> str | None:
@@ -377,9 +407,27 @@ def describe(kind: str, flag_label: str | None, fix_label: str | None) -> str:
 def look_for(runs: list[dict[str, Any]], labels: Labels) -> dict[str, Any] | None:
     """The most interesting claim on a match page, by rule.
 
-    Kinds rank: loop rewrite, then drop, then flag, then unsupported. For each kind, runs
-    are searched in page order (primary first) and the first match wins.
+    A human-labeled miss in a demo run ranks first. Then kinds rank: loop rewrite, then
+    drop, then flag, then unsupported. For each kind, runs are searched in page order
+    (primary, which is the demo run when there is one, first) and the first match wins.
     """
+    for r in runs:
+        if not r.get("is_demo"):
+            continue
+        for c in r["claims"] + r["dropped"]:
+            if is_human_miss(c):
+                return {
+                    "kind": "human_miss",
+                    "dom_id": c["dom_id"],
+                    "text": c["text"],
+                    "before": None,
+                    "run_title": r["title"],
+                    "sentence": HUMAN_MISS_SENTENCE[c["human"]["label"]],
+                    "flag_label": None,
+                    "fix_label": None,
+                    "label_source": "",
+                    "human": c["human"],
+                }
     for kind in KIND_ORDER:
         for r in runs:
             for c in r["claims"] + r["dropped"]:
@@ -397,6 +445,7 @@ def look_for(runs: list[dict[str, Any]], labels: Labels) -> dict[str, Any] | Non
                     "flag_label": flag_label,
                     "fix_label": fix_label,
                     "label_source": source,
+                    "human": None,
                 }
     return None
 
@@ -417,6 +466,7 @@ def build_matches(
         g["demo" if r.is_demo else "e4"].append(r)
 
     matches = []
+    seen: set[tuple[str, str]] = set()
     for fid, g in groups.items():
         all_runs = g["demo"] + g["e4"]
         fx = parse_fixture(all_runs[0].fixture)
@@ -431,6 +481,11 @@ def build_matches(
             others = [x for x in e4 if x is not primary]
         pv = run_view(primary, "p")
         ov = [run_view(x, f"o{i}") for i, x in enumerate(others)]
+        for rv in (pv, *ov):
+            for c in rv["claims"] + rv["dropped"]:
+                c["human"] = labels.demo.get((rv["run_id"], c["claim_id"]))
+                if c["human"]:
+                    seen.add((rv["run_id"], c["claim_id"]))
         matches.append(
             {
                 "fixture_id": fid,
@@ -446,8 +501,16 @@ def build_matches(
                 "has_e4": bool(e4),
             }
         )
+    unmatched = sorted(set(labels.demo) - seen)
+    if unmatched:
+        raise ValueError(f"{DEMO_REVIEW_FILE}: rows match no demo-run claim: {unmatched}")
     matches.sort(key=lambda m: m["kickoff"])
     return matches
+
+
+def has_human_miss(m: dict[str, Any]) -> bool:
+    p = m["primary"]
+    return p["is_demo"] and any(is_human_miss(c) for c in p["claims"] + p["dropped"])
 
 
 def page_index(m: dict[str, Any]) -> dict[str, Any]:

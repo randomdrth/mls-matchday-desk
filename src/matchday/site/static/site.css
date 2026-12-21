@@ -150,6 +150,9 @@ select:hover, .btn:hover { border-color: var(--muted); }
 .claim .chip { grid-row: span 2; align-self: start; margin-top: 3px; min-width: 76px; text-align: center; }
 .claim-text { max-width: var(--measure); }
 .claim-meta { grid-column: 2; font-size: 0.8125rem; color: var(--muted); }
+.claim-human { grid-column: 2; font-size: 0.875rem; color: var(--text); border-left: 2px solid var(--accent); padding-left: 8px; }
+.human-note { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+.human-note .src { font-size: 0.8125rem; color: var(--muted); }
 .claim-toggle { grid-column: 3; grid-row: 1 / span 2; align-self: center; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: 0 4px; }
 .claim > details[open] > summary .claim-toggle { transform: rotate(-135deg); }
 .claim > details > summary:hover .claim-toggle { border-color: var(--text); }

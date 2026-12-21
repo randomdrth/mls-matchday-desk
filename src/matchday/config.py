@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # Static demo site
     site_dir: Path = Path("site")
     repo_url: str = "https://github.com/randomdrth/mls-matchday-desk"
+    # Fixture id for the overview's "Start here" link. Must have a demo run with a
+    # human-labeled miss. Empty: pick by rule (see site/build.py start_here).
+    site_start_here: str = "vzqoYzGJMa"
 
     # Tracing
     tracing: str = "false"

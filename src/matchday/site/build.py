@@ -20,6 +20,7 @@ from matchday.site.data import (
     SECTION_LABELS,
     Labels,
     build_matches,
+    has_human_miss,
     load_club_colors,
     load_demo_runs,
     load_runs,
@@ -90,8 +91,26 @@ def _json_for_script(data: object) -> str:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
-def start_here(matches: list[dict[str, Any]]) -> dict[str, Any]:
-    """First match (kickoff order) whose main run has a loop rewrite, else the first match."""
+def start_here(matches: list[dict[str, Any]], pin: str = "") -> dict[str, Any]:
+    """The pinned match, which must have a demo run with a human-labeled miss.
+
+    Without a pin, by rule in kickoff order: the first demo match with a human-labeled miss,
+    else the first demo match, else the first match whose main run has a loop rewrite, else
+    the first match.
+    """
+    if pin:
+        m = next((x for x in matches if x["fixture_id"] == pin), None)
+        if m is None:
+            raise ValueError(f"site_start_here {pin!r} is not a match on the site")
+        if not has_human_miss(m):
+            raise ValueError(f"site_start_here {pin!r} has no demo run with a human-labeled miss")
+        return m
+    demo = [m for m in matches if m["primary"]["is_demo"]]
+    for m in demo:
+        if has_human_miss(m):
+            return m
+    if demo:
+        return demo[0]
     for m in matches:
         if any(c["revised"] for c in m["primary"]["claims"]):
             return m
@@ -134,7 +153,7 @@ def build_site(root: Path, out: Path) -> list[Path]:
                 "page_title": "Verified pregame notes",
                 "description": "Pregame notes drafted by a local model, every claim checked "
                 "in code against the stat it cites.",
-                "start_here": start_here(matches),
+                "start_here": start_here(matches, settings.site_start_here),
             },
         ),
         "explorer.html": (

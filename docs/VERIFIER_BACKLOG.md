@@ -175,3 +175,34 @@ Step 11a added `team_lead` to PLAYER_SCORING facts ("sole", "tied" or "none" as 
 - Example (constructed, not from E4): "Zavier Gozo leads Real Salt Lake with 6 goals this season." citing "Zavier Gozo is tied for the Real Salt Lake lead with 6 goals this season (4 in his last 5 appearances)." Expected: FAILED (CONTEXT). v2 result: VERIFIED.
 - Proposed check: a claim that says a player leads a team ("leads [team]", "[team]'s leading scorer", "top scorer for [team]") fails CONTEXT when no cited PLAYER_SCORING fact for that player and team has `team_lead` "sole". This mirrors the league sole-position check. A "tied" fact supports "is tied for the [team] lead".
 - Source: step 11a review. E4 run records predate `team_lead`, so E4 has no instance.
+
+### 13. Descriptive words that claim more than the numbers
+
+Words like "perfect", "bottom" and "winless this season" make a claim that goes beyond its numbers. The checker matches the numbers and names, not what these words mean, so the claims pass.
+
+- Claim: "Minnesota United FC has a perfect home record of 2 wins, 1 draw, and 0 losses this season."
+- Cited fact: "Minnesota United FC is 2 wins, 1 draw, 0 losses at home in MLS regular-season play this season (3 goals scored, 0 conceded in 3 matches)."
+- Status: VERIFIED (labeled MISS). A draw makes the record unbeaten, not perfect.
+- Source: `review_demo.csv`, run `87b1e473`, claim C11.
+
+- Claim: "CF Montréal sits at the bottom of the table, ranked 27th with only 9 points."
+- Cited fact: "CF Montréal is 27th in MLS with 9 points (14 goals scored, 23 conceded) through 10 regular-season matches."
+- Status: VERIFIED (labeled MISS_MINOR). 27th of 30 is near the bottom.
+- Source: `review_demo.csv`, run `f7a395bc`, claim C03.
+
+- Claim: "Both teams are currently winless in the 2026 regular season."
+- Cited facts: "Toronto FC has gone 6 matches without a win, all in the 2026 regular season." and "Charlotte FC has gone 5 matches without a win, all in the 2026 regular season."
+- Status: VERIFIED (labeled MISS). Both are on winless runs, not winless all season.
+- Source: `review_demo.csv`, run `e05a2959`, claim C02.
+- How found: a targeted check of demo-run claims that looked likely to be wrong. This is not a random sample, so it gives no miss rate.
+
+Candidate fix: map each such word to the fact values it needs, and fail CONTEXT when no cited fact has them. For example, "bottom" needs `pts_rank == n_teams`, "perfect" needs `draws == 0` and `losses == 0`, and "winless this season" needs season `wins == 0`. Start with a short word list and extend it from review.
+
+### 14. Numbers written as words (low priority)
+
+The 4B model sometimes writes numbers as words ("twelve points"). The checker reads spelled numbers one to twenty, so these are checked. Once it garbled a number: "five.1" for 5.1. The checker read only the "1" and flagged it, which was correct.
+
+- Claim: "Philadelphia Union has scored six goals from an expected 11.1 xG, finishing five.1 below expectation."
+- Status: FAILED, numbers not in cited facts: [1.0]
+- Source: `claims_demo.jsonl`, run `124f3778`, claim C10. Also C09 ("twelve points").
+- Candidate fix: a drafting-prompt rule to write numbers as digits. This is a prompt change, not a verifier change.

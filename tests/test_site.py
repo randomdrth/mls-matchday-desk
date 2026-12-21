@@ -92,6 +92,14 @@ def _e4_runs() -> list[dict]:
         return [json.loads(line) for line in f]
 
 
+def _demo_runs() -> list[dict]:
+    path = RESULTS / "claims_demo.jsonl"
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8") as f:
+        return [json.loads(line) for line in f]
+
+
 def _no_scripts(page: str) -> str:
     return re.sub(r"<script.*?</script>", "", page, flags=re.S)
 
@@ -197,7 +205,7 @@ def test_heading_levels_do_not_skip(site: Path) -> None:
 def test_every_claim_appears_on_some_page_without_js(site: Path) -> None:
     pages = [_no_scripts(p.read_text(encoding="utf-8")) for p in (site / "matches").glob("*.html")]
     allhtml = "\n".join(pages)
-    runs = _e4_runs()
+    runs = _e4_runs() + _demo_runs()
     claims = [c for r in runs for c in r["claims"]]
     drops = [v for r in runs for v in r["revisions"] if v["action"] == "drop"]
     assert allhtml.count('<li class="claim"') == len(claims) + len(drops)
@@ -215,6 +223,7 @@ def test_every_claim_appears_on_some_page_without_js(site: Path) -> None:
 
 
 def test_match_page_index_matches_cards(site: Path) -> None:
+    demo_fixtures = {r["fixture_id"] for r in _demo_runs()}
     for page in (site / "matches").glob("*.html"):
         html = page.read_text(encoding="utf-8")
         m = re.search(
@@ -224,14 +233,18 @@ def test_match_page_index_matches_cards(site: Path) -> None:
         index = json.loads(m.group(1))
         for c in index["claims"]:
             assert f'id="{c["id"]}"' in html
-        assert len(index["runs"]) == 8
+        assert len(index["runs"]) == 8 + (page.stem in demo_fixtures)
 
 
 def test_primary_run_is_4b_loop_on_seed_42_without_demo(site: Path) -> None:
+    demo_fixtures = {r["fixture_id"] for r in _demo_runs()}
     for page in (site / "matches").glob("*.html"):
         html = page.read_text(encoding="utf-8")
         primary = html.split('id="primary-h"')[1].split('id="compare-h"')[0]
-        assert "E4: 4B, loop on, seed 42" in primary
+        if page.stem in demo_fixtures:
+            assert "Demo run: 4B, loop on" in primary
+        else:
+            assert "E4: 4B, loop on, seed 42" in primary
         assert (
             'E4 runs predate citation-label stripping, so some 9B claims show labels like "F5"'
             in html
@@ -240,7 +253,9 @@ def test_primary_run_is_4b_loop_on_seed_42_without_demo(site: Path) -> None:
 
 def test_match_cards_show_primary_run_counts(site: Path) -> None:
     text = visible_text(_read(site, "explorer.html"))
-    assert len(re.findall(r"\d+ claims · \d+ flagged \(4B, loop on\)", text)) == 20
+    n_demo = len(_demo_runs())
+    assert len(re.findall(r"\d+ claims · \d+ flagged \(4B, loop on\)", text)) == 20 - n_demo
+    assert len(re.findall(r"\d+ claims · \d+ flagged \(demo, 4B, loop on\)", text)) == n_demo
 
 
 def test_every_parsed_team_has_a_club_color() -> None:
@@ -453,9 +468,16 @@ def test_every_match_page_has_a_look_for_box(site: Path) -> None:
 
 def test_site_uses_demo_run_as_primary(tmp_path: Path) -> None:
     clone = _clone(tmp_path / "clone")
-    base = next(r for r in _e4_runs() if r["experiment"] == "e4_small_loopon_s42")
+    demo_path = clone / "evals" / "results" / "claims_demo.jsonl"
+    demo_fixtures = {json.loads(line)["fixture_id"] for line in demo_path.read_text().splitlines()}
+    base = next(
+        r
+        for r in _e4_runs()
+        if r["experiment"] == "e4_small_loopon_s42" and r["fixture_id"] not in demo_fixtures
+    )
     demo = {**base, "run_id": "demo0000-run", "experiment": "demo", "labels_stripped": [0]}
-    (clone / "evals" / "results" / "claims_demo.jsonl").write_text(json.dumps(demo) + "\n")
+    with demo_path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(demo) + "\n")
     site = _build_in(clone)
     html = (site / "matches" / f"{base['fixture_id']}.html").read_text(encoding="utf-8")
     primary = html.split('id="primary-h"')[1].split('id="compare-h"')[0]
@@ -593,7 +615,103 @@ def test_gallery_shows_human_labels(site: Path) -> None:
         "Houston Dynamo FC has gone 0 wins in their last 5 matches",
     ]:
         assert claim in text
-    assert text.count("Human label:") == 3
+    assert "Both teams are currently winless in the 2026 regular season." in text
+    assert "Source: human_label in review_demo.csv, run e05a2959, claim C02" in text
+    assert text.count("Human label:") == 4
+
+
+# --- human labels on demo runs -----------------------------------------------------------
+
+
+def _demo_review_rows() -> list[dict[str, str]]:
+    with (RESULTS / "review_demo.csv").open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def _demo_fixture_ids() -> dict[str, str]:
+    with (RESULTS / "claims_demo.jsonl").open(encoding="utf-8") as f:
+        return {r["run_id"]: r["fixture_id"] for r in map(json.loads, f)}
+
+
+def test_labeled_demo_claims_show_human_label(site: Path) -> None:
+    rows = _demo_review_rows()
+    assert len(rows) == 3
+    fixtures = _demo_fixture_ids()
+    names = {
+        "MISS": "real error the checker missed (MISS)",
+        "MISS_MINOR": "minor error the checker missed (MISS_MINOR)",
+    }
+    for r in rows:
+        html = _read(site, f"matches/{fixtures[r['run_id']]}.html")
+        primary = html.split('id="primary-h"')[1].split('id="compare-h"')[0]
+        card = next(
+            c for c in primary.split('<li class="claim"') if escape(r["original_text"]) in c
+        )
+        text = visible_text(card)
+        assert f"Human review: {names[r['human_label']]}" in text
+        assert r["claude_note"] in text
+        assert f"review_demo.csv, run {r['run_id'][:8]}, claim {r['claim_id']}" in text
+        # The labeled miss is what the page points to first.
+        look = visible_text(html.split('id="look-h"')[1].split("</aside>")[0])
+        assert r["original_text"] in look
+
+
+def test_human_label_legend(site: Path) -> None:
+    text = visible_text(_read(site, f"matches/{settings.site_start_here}.html"))
+    assert (
+        "A person checked this claim after the run. Only a few demo claims were reviewed, "
+        "chosen because they looked likely to be wrong."
+    ) in text
+    assert (
+        "The checker does not check what words like 'winless', 'bottom' or 'perfect' mean." in text
+    )
+
+
+def test_start_here_points_to_pinned_demo_match(site: Path) -> None:
+    m = re.search(r'href="matches/(\w+)\.html">Start here', _read(site, "index.html"))
+    assert m and m.group(1) == settings.site_start_here == "vzqoYzGJMa"
+    html = _read(site, f"matches/{m.group(1)}.html")
+    assert "Demo run: 4B, loop on" in html.split('id="primary-h"')[1]
+
+
+def test_pinned_start_here_has_demo_run_and_human_miss() -> None:
+    from matchday.site.build import start_here
+    from matchday.site.data import (
+        E4_FILE,
+        build_matches,
+        has_human_miss,
+        load_demo_runs,
+        load_runs,
+    )
+
+    matches = build_matches(
+        load_runs(RESULTS / E4_FILE), load_demo_runs(RESULTS), load_club_colors(), Labels(RESULTS)
+    )
+    pinned = start_here(matches, settings.site_start_here)
+    assert pinned["primary"]["is_demo"], "pinned Start here match has no demo run"
+    assert has_human_miss(pinned), "pinned Start here match has no human-labeled miss"
+    # Fallback rule without a pin: a demo match with a human-labeled miss.
+    fallback = start_here(matches, "")
+    assert fallback["primary"]["is_demo"] and has_human_miss(fallback)
+    no_miss = next(m for m in matches if m["primary"]["is_demo"] and not has_human_miss(m))
+    with pytest.raises(ValueError):
+        start_here(matches, no_miss["fixture_id"])
+
+
+def test_look_for_ranks_human_miss_first(tmp_path: Path) -> None:
+    labels = Labels(tmp_path)
+    miss = {**_claim("c2", "Perfect home record."), "human": {"label": "MISS", "note": "n"}}
+    demo = {
+        "run_id": "d1",
+        "title": "Demo",
+        "is_demo": True,
+        "claims": [_claim("c1", "Rewritten.", revised=True), miss],
+        "dropped": [],
+    }
+    lf = look_for([demo], labels)
+    assert lf["kind"] == "human_miss" and lf["dom_id"] == "c2"
+    miss["human"] = None
+    assert look_for([demo], labels)["kind"] == "revised"
 
 
 # --- palette -----------------------------------------------------------------------------
