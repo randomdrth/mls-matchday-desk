@@ -199,6 +199,33 @@ def test_heading_levels_do_not_skip(site: Path) -> None:
             assert cur <= prev + 1, f"{page.name}: h{prev} then h{cur}"
 
 
+LINK = re.compile(r"""(?:href|src|action)\s*=\s*["']([^"']*)["']|url\(\s*["']?([^"')]*)""")
+
+
+def test_no_root_absolute_links(site: Path) -> None:
+    """The site is served from /mls-matchday-desk/ on GitHub Pages, so links must be relative."""
+    checked = 0
+    for f in site.rglob("*"):
+        if f.suffix not in (".html", ".css", ".js"):
+            continue
+        for m in LINK.finditer(f.read_text(encoding="utf-8")):
+            url = m.group(1) if m.group(1) is not None else m.group(2)
+            assert not url.startswith("/"), f"{f.relative_to(site)}: absolute link {url}"
+            checked += 1
+    assert checked > 0
+
+
+def test_demo_run_intro_wording(site: Path) -> None:
+    demo_fixtures = {
+        json.loads(line)["fixture_id"]
+        for line in (RESULTS / "claims_demo.jsonl").read_text().splitlines()
+    }
+    assert demo_fixtures
+    for fid in demo_fixtures:
+        text = visible_text((site / "matches" / f"{fid}.html").read_text(encoding="utf-8"))
+        assert "A fresh run of the current code, with no human review during the run." in text
+
+
 # --- match pages -------------------------------------------------------------------------
 
 

@@ -1,0 +1,64 @@
+name: site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Any model call during the build must fail: nothing listens on port 9.
+      OLLAMA_BASE_URL: http://127.0.0.1:9
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check no local-only inputs are present
+        run: |
+          for p in data runs .env; do
+            if [ -e "$p" ]; then echo "::error::$p must not exist in CI"; exit 1; fi
+          done
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install project
+        run: uv sync --frozen
+
+      - name: Site tests
+        run: uv run pytest -q tests/test_site.py
+
+      - name: Build site
+        run: uv run matchday site build
+
+      - name: Check the build did not need local-only inputs
+        run: |
+          for p in data runs .env; do
+            if [ -e "$p" ]; then echo "::error::build created or used $p"; exit 1; fi
+          done
+          test -f site/index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

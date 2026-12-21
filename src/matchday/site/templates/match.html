@@ -79,7 +79,7 @@
 
   <section aria-labelledby="primary-h">
     <h2 id="primary-h" class="section-title">{% if m.primary.is_demo %}Demo run{% else %}Main run{% endif %}</h2>
-    <p class="section-note">{% if m.primary.is_demo %}A fresh run of the current code, with no human review.{% else %}From the E4 experiment, with no human review. No demo run exists for this match yet.{% endif %}</p>
+    <p class="section-note">{% if m.primary.is_demo %}A fresh run of the current code, with no human review during the run.{% else %}From the E4 experiment, with no human review. No demo run exists for this match yet.{% endif %}</p>
     {{ run_block(m.primary) }}
   </section>
 

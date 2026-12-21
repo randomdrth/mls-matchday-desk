@@ -2,6 +2,8 @@
 
 A verified AI drafting tool for MLS pregame notes, aimed at the trust problem in AI sports content: every claim must trace to a code-computed stat, or it gets flagged for review. The pipeline drafts, cites and checks each claim in code. An optional loop sends rejected claims back to the model to fix or drop. By default, a run then stops for a person to approve, edit, drop or reject.
 
+Live demo: https://randomdrth.github.io/mls-matchday-desk/. It shows the drafted notes for each match with the checker's verdict on every claim, plus the verifier and model experiment results.
+
 ![MLS Matchday Desk architecture](docs/architecture.svg)
 
 ## Assumed user and workflow
