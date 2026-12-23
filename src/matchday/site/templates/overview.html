@@ -7,8 +7,9 @@
     <line x1="0" y1="199.5" x2="400" y2="199.5"/>
   </svg>
   <div class="wrap">
-    <p class="eyebrow">MLS pregame notes</p>
+    <p class="eyebrow">Pregame notes for MLS matches</p>
     <h1>Drafted by a local model. Every claim checked in code against the stat it cites.</h1>
+    <p class="lede">AI can draft sports notes in seconds, but one wrong stat in a club's notes is public and hard to take back. This project asks whether a small model on a laptop, with a code checker and a fix loop, can be as reliable as a model more than twice its size.</p>
     <p class="lede">Assumed user: league and club communications staff who write pregame notes before each match. This workflow is an assumption based on common practice in US pro sports, not inside knowledge of MLS. The tool drafts notes with cited facts so a person can review and approve instead of compiling from scratch.</p>
   </div>
 </section>
@@ -29,18 +30,18 @@
     <ul class="stat-cards">
       <li class="stat-card">
         <p class="stat-num num">{{ r.review.v1_dev.false }} to {{ r.review.v2_dev.false }}</p>
-        <p class="stat-label">Verifier false flags on the dev set, v1 to v2</p>
-        <p class="stat-note">{{ r.review.v1_dev.claims }} and {{ r.review.v2_dev.claims }} claims. On the held-out set v2 raised {{ r.review.v2_heldout.flags }} flags, {{ r.review.v2_heldout.false }} false.</p>
+        <p class="stat-label">Wrong flags after fixing the checker</p>
+        <p class="stat-note">Fewer false alarms means reviewers keep trusting the flags. On held-out matches the new checker raised {{ r.review.v2_heldout.flags }} flags, {{ r.review.v2_heldout.false }} wrong.</p>
       </li>
       <li class="stat-card">
         <p class="stat-num num">{{ team_swap.recall_label }}</p>
-        <p class="stat-label">Swapped teams and swapped numbers caught</p>
-        <p class="stat-note">{{ team_swap.caught }} of {{ team_swap.n }} team swaps and {{ number_swap.caught }} of {{ number_swap.n }} number swaps. The verifier checks that names and numbers are allowed, not that they belong together.</p>
+        <p class="stat-label">Blind spot: swapped teams or numbers</p>
+        <p class="stat-note">If a claim gives one team's stat to the other team, the checker cannot tell ({{ team_swap.caught }} of {{ team_swap.n }} team swaps, {{ number_swap.caught }} of {{ number_swap.n }} number swaps).</p>
       </li>
       <li class="stat-card">
-        <p class="stat-num num">{{ r.e4.extra_tokens_label }}</p>
-        <p class="stat-label">Tokens for 4B with the loop to match 9B on checker error rate</p>
-        <p class="stat-note">{{ small_on.err_mean_label }} vs {{ large_off.err_mean_label }} checker error rate. Pre-registered result: {{ r.e4.verdict.overall }}, with {{ r.e4.verdict.fixes }} distinct fixes, fewer than the 10 needed to judge.</p>
+        <p class="stat-num num">4B = 9B</p>
+        <p class="stat-label">Small model plus fix loop matched the larger model on the checker</p>
+        <p class="stat-note">For {{ r.e4.extra_tokens_label[1:] }} more tokens. Whether it is also more accurate needs more data: too few real fixes happened to judge.</p>
       </li>
     </ul>
   </section>
@@ -48,12 +49,12 @@
   <section aria-labelledby="how-h">
     <h2 id="how-h" class="section-title">How it works</h2>
     <figure class="diagram-card">
-      <img src="assets/architecture.svg" width="1200" height="640" alt="Pipeline diagram. American Soccer Analysis data is cached locally. A code-only fact engine computes facts from games before kickoff. An MCP server exposes them as typed tools. A LangGraph agent on local Qwen models plans, retrieves labeled facts and drafts claims that cite them. Code verifies every claim, an optional loop revises failed claims, and a person reviews before notes are final. Every run writes a log used by the evals.">
+      <img src="assets/architecture.svg" width="1200" height="640" alt="Pipeline diagram. American Soccer Analysis data is cached locally. A code-only fact engine computes facts from games before kickoff. An MCP server exposes them as typed tools. A LangGraph agent on local Qwen models plans, retrieves labeled facts and drafts claims that cite them. Code checks every claim, an optional loop revises failed claims, and a person reviews before notes are final. Every run writes a log used by the evals.">
     </figure>
   </section>
 
   <section aria-labelledby="caught-h">
-    <h2 id="caught-h" class="section-title">A real error the verifier caught</h2>
+    <h2 id="caught-h" class="section-title">A real error the checker caught</h2>
     <div class="pair-card">
       <div class="pair-col">
         <h3 class="pair-head">Claim</h3>

@@ -102,7 +102,7 @@ def verifier_flags(review: dict[str, dict[str, int]]) -> str:
         f"{plural(r['real'], 'real error')}, {plural(r['minor'], 'unsupported addition')}"
         for n, r in rows
     )
-    return _svg("chart-verifier", "Verifier flags by type, v1 and v2", desc, h, body)
+    return _svg("chart-verifier", "Checker flags by type, v1 and v2", desc, h, body)
 
 
 def mutation_recall(rows: list[dict[str, Any]]) -> str:
@@ -115,7 +115,7 @@ def mutation_recall(rows: list[dict[str, Any]]) -> str:
     for i, r in enumerate(rows):
         y = top + i * ROW_H
         blind = r["caught"] == 0
-        body.append(_label(y + 10, r["op"], strong=blind))
+        body.append(_label(y + 10, r["label"], strong=blind))
         if blind:
             body.append(f'<rect class="zero" x="{LABEL_W}" y="{y}" width="3" height="20" rx="1"/>')
         else:
@@ -126,8 +126,8 @@ def mutation_recall(rows: list[dict[str, Any]]) -> str:
         body.append(
             _value(y + 10, f"{r['recall_label']} ({r['caught']} of {r['n']})", strong=blind)
         )
-    desc = "; ".join(f"{r['op']}: {r['caught']} of {r['n']} caught" for r in rows)
-    return _svg("chart-mutation", "Injected errors caught, by mutation operator", desc, h, body)
+    desc = "; ".join(f"{r['label']}: {r['caught']} of {r['n']} caught" for r in rows)
+    return _svg("chart-mutation", "Planted errors caught, by type", desc, h, body)
 
 
 COND_LABELS = {

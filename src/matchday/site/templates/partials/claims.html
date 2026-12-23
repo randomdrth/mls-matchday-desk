@@ -51,7 +51,7 @@
 <li class="claim" id="{{ c.dom_id }}" data-status="{{ c.status }}" data-section="{{ c.section }}">
   <details{% if open %} open{% endif %}>
     <summary>
-      {{ chip(c.status, c.status_label) }}
+      <span class="claim-chips">{{ chip(c.status, c.status_label) }}{% if c.human and c.human.label in ("MISS", "MISS_MINOR") %} {{ chip("missed", "Missed by checker") }}{% endif %}</span>
       <span class="claim-text">{{ c.text }}</span>
       <span class="claim-meta">{{ c.section_label }} · <code>{{ c.claim_id[:12] }}</code>{% if c.revised %} · revised by loop{% endif %}</span>
       {% if c.human %}<span class="claim-human"><strong>Human review:</strong> {{ c.human.name }}</span>{% endif %}
@@ -93,6 +93,7 @@
   <summary>
     <h3 class="run-title">{{ r.title }}</h3>
     <span class="run-count">{{ r.n_claims }} claims, {{ r.n_flagged }} flagged{% if r.dropped %}, {{ r.dropped|length }} dropped{% endif %}</span>
+    {% if r.is_demo %}<span class="run-note">A fresh run of the current code, with no human review during the run.</span>{% endif %}
   </summary>
   {{ run_meta(r) }}
   <ol class="claims">

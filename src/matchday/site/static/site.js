@@ -36,6 +36,12 @@
     if (media && media.addEventListener) media.addEventListener("change", label);
   }
 
+  // ---- Legend: collapsed on narrow screens ------------------------------------------
+  var legend = document.getElementById("legend");
+  if (legend && window.matchMedia && window.matchMedia("(max-width: 720px)").matches) {
+    legend.open = false;
+  }
+
   // ---- Match page filters ---------------------------------------------------------
   var indexEl = document.getElementById("explorer-index");
   var form = document.getElementById("filters");

@@ -593,7 +593,11 @@ def test_results_numbers_match_report(site: Path) -> None:
     for fig in ["87", "24.8%", "2345", "1879", "48.1%", "0 of 69", "0 of 365", "3.0% (8/267)"]:
         assert fig in report, fig
         assert fig in text, fig
-    assert "inconclusive on truth" in text
+    assert "We set the success test before running it. Too few real fixes happened" in text
+    assert (
+        "The checker confirms each name and number appears in the cited facts; it does not "
+        "check that they are attached to the right team or stat."
+    ) in text
 
 
 def test_results_explains_itself(site: Path) -> None:
@@ -606,7 +610,7 @@ def test_results_explains_itself(site: Path) -> None:
         "Condition",
         "False flag",
         "Real error",
-        "Mutation",
+        "Planted error",
         "Held-out",
     ]:
         assert f"<dt>{term}</dt>" in html, term
@@ -627,8 +631,15 @@ def test_unsupported_additions_matches_report_wording() -> None:
 def test_overview_headline_cards(site: Path) -> None:
     text = visible_text(_read(site, "index.html"))
     assert "87 to 8" in text
-    assert "+24.8%" in text
-    assert "0 of 69 team swaps and 0 of 365 number swaps" in text
+    assert "(0 of 69 team swaps, 0 of 365 number swaps)" in text
+    assert "4B = 9B" in text and "For 24.8% more tokens." in text
+    assert "Pregame notes for MLS matches" in text
+    assert (
+        "AI can draft sports notes in seconds, but one wrong stat in a club's notes is public "
+        "and hard to take back. This project asks whether a small model on a laptop, with a "
+        "code checker and a fix loop, can be as reliable as a model more than twice its size."
+    ) in text
+    assert text.index("hard to take back") < text.index("Assumed user")
     assert "Assumed user" in text and "assumption" in text
     assert "How to read this" in text
     assert re.search(r'href="matches/\w+\.html">Start here', _read(site, "index.html"))
@@ -683,6 +694,44 @@ def test_labeled_demo_claims_show_human_label(site: Path) -> None:
         assert r["original_text"] in look
 
 
+def test_no_verifier_in_visible_text(site: Path) -> None:
+    for page in sorted(site.rglob("*.html")):
+        text = visible_text(page.read_text(encoding="utf-8"))
+        # \b keeps file names like VERIFIER_BACKLOG.md out of the match.
+        assert not re.search(r"\bverifiers?\b", text, re.I), page.name
+        assert "inconclusive on truth" not in text, page.name
+        ui = visible_text(
+            page.read_text(encoding="utf-8"),
+            frozenset({"claims", "facts", "claim-quote", "look-claim", "reason"}),
+        )
+        assert " allowed" not in ui, page.name
+
+
+def test_missed_claims_show_missed_chip(site: Path) -> None:
+    fixtures = _demo_fixture_ids()
+    misses = [r for r in _demo_review_rows() if r["human_label"] in ("MISS", "MISS_MINOR")]
+    assert misses
+    for r in misses:
+        html = _read(site, f"matches/{fixtures[r['run_id']]}.html")
+        primary = html.split('id="primary-h"')[1].split('id="compare-h"')[0]
+        card = next(
+            c for c in primary.split('<li class="claim"') if escape(r["original_text"]) in c
+        )
+        assert '<span class="chip chip-missed">Missed by checker</span>' in card
+        assert "Human review:" in visible_text(card)
+    # Claims without a human miss label never get the chip.
+    for page in (site / "matches").glob("*.html"):
+        for card in page.read_text(encoding="utf-8").split('<li class="claim"')[1:]:
+            if "chip-missed" in card:
+                assert "Human review:" in visible_text(card), page.name
+
+
+def test_legend_collapses_on_narrow_screens(site: Path) -> None:
+    html = _read(site, f"matches/{settings.site_start_here}.html")
+    assert '<details class="legend" id="legend" open>' in html
+    assert '"(max-width: 720px)"' in (site / "assets" / "site.js").read_text(encoding="utf-8")
+
+
 def test_human_label_legend(site: Path) -> None:
     text = visible_text(_read(site, f"matches/{settings.site_start_here}.html"))
     assert (
@@ -690,7 +739,7 @@ def test_human_label_legend(site: Path) -> None:
         "chosen because they looked likely to be wrong."
     ) in text
     assert (
-        "The checker does not check what words like 'winless', 'bottom' or 'perfect' mean." in text
+        "The checker does not judge what words like 'winless', 'bottom' or 'perfect' mean." in text
     )
 
 

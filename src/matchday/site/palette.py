@@ -52,6 +52,8 @@ TEXT_PAIRS: list[tuple[str, str]] = [
     ("accent", "surface"),
     ("verified-fg", "verified-bg"),
     ("flagged-fg", "flagged-bg"),
+    ("flagged-fg", "bg"),
+    ("flagged-fg", "surface"),
     ("unsupported-fg", "unsupported-bg"),
 ]
 

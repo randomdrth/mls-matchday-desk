@@ -114,6 +114,7 @@ p { max-width: var(--measure); }
 .chip-flagged { color: var(--flagged-fg); background: var(--flagged-bg); }
 .chip-unsupported { color: var(--unsupported-fg); background: var(--unsupported-bg); }
 .chip-dropped { color: var(--muted); background: transparent; border: 1px solid var(--border); }
+.chip-missed { color: var(--flagged-fg); background: transparent; border: 1px solid var(--flagged-fg); padding: 4px 7px; }
 
 /* Explorer */
 .filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin: 24px 0; position: sticky; top: 0; z-index: 5; }
@@ -138,6 +139,7 @@ select:hover, .btn:hover { border-color: var(--muted); }
 .run > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 16px; cursor: pointer; list-style-position: inside; }
 .run-title { display: inline; font-family: var(--font-ui); font-size: 1rem; font-weight: 600; margin: 0; }
 .run-count { color: var(--muted); font-size: 0.875rem; }
+.run-note { flex-basis: 100%; color: var(--muted); font-size: 0.875rem; }
 .run-meta { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0 16px 12px; font-size: 0.8125rem; color: var(--muted); }
 .run-meta div { display: flex; gap: 6px; }
 .run-meta dt { font-weight: 600; }
@@ -147,7 +149,8 @@ select:hover, .btn:hover { border-color: var(--muted); }
 .claim:last-child { border-bottom: 0; }
 .claim > details > summary { padding: 12px 16px; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; list-style: none; }
 .claim > details > summary::-webkit-details-marker { display: none; }
-.claim .chip { grid-row: span 2; align-self: start; margin-top: 3px; min-width: 76px; text-align: center; }
+.claim-chips { grid-row: span 2; align-self: start; margin-top: 3px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.claim .chip { min-width: 76px; text-align: center; }
 .claim-text { max-width: var(--measure); }
 .claim-meta { grid-column: 2; font-size: 0.8125rem; color: var(--muted); }
 .claim-human { grid-column: 2; font-size: 0.875rem; color: var(--text); border-left: 2px solid var(--accent); padding-left: 8px; }
@@ -215,7 +218,9 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .crumb { margin: 24px 0 0; font-size: 0.9375rem; }
 .match-head .page-title { margin-top: 8px; }
 .legend { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin: 20px 0; }
-.legend-title { font-family: var(--font-ui); font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+.legend > summary { cursor: pointer; list-style-position: inside; color: var(--muted); }
+.legend-title { display: inline; font-family: var(--font-ui); font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; font-weight: 600; }
+.legend[open] > summary { margin-bottom: 10px; }
 .legend-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 12px 28px; }
 .legend-list { margin: 0; display: grid; gap: 8px; }
 .legend-list div { display: grid; grid-template-columns: 140px 1fr; gap: 10px; align-items: baseline; }

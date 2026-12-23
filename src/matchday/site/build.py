@@ -170,7 +170,7 @@ def build_site(root: Path, out: Path) -> list[Path]:
             {
                 "page_id": "results",
                 "page_title": "Results",
-                "description": "Verifier and model experiment results, with blind spots.",
+                "description": "Checker and model experiment results, with blind spots.",
                 "charts": {
                     "verifier": charts.verifier_flags(r["review"]),
                     "mutation": charts.mutation_recall(r["mutation"]),

@@ -60,6 +60,17 @@ def _review(rep: ModuleType) -> dict[str, Any]:
     return {"v1_dev": v1, "v2_dev": v2, "v2_heldout": ho}
 
 
+MUTATION_LABELS = {
+    "NUMBER": "Wrong number",
+    "NAME": "Wrong name",
+    "CONTEXT": "Wrong context",
+    "CITATION": "Wrong citation",
+    "UNSUPPORTED": "No citation",
+    "TEAM_SWAP": "Swapped teams",
+    "NUMBER_SWAP": "Swapped numbers",
+}
+
+
 def _mutation(rep: ModuleType) -> list[dict[str, Any]]:
     ops = rep._load_mutation()["operators"]
     rows = []
@@ -68,6 +79,7 @@ def _mutation(rep: ModuleType) -> list[dict[str, Any]]:
         rows.append(
             {
                 "op": op,
+                "label": MUTATION_LABELS[op],
                 "n": s["n_applied"],
                 "caught": s["caught"],
                 "recall": s["recall"],
@@ -219,8 +231,8 @@ def _gallery(rep: ModuleType, results_dir: Path) -> list[dict[str, Any]]:
             "reason": suarez["reasons"],
             "label": LABEL_NAMES[suarez["human_label"]],
             "label_source": "human_label in review_sample_heldout.csv, run 37544620, claim C12",
-            "why": "The verifier checks that each name and number is allowed, not that they "
-            "belong together. D.C. United is a fixture team, so the name check passes.",
+            "why": "The fact is about Inter Miami. D.C. United plays in this match, so the "
+            "name check passes: the checker does not link a player to a club.",
         },
         {
             "title": 'Austin FC "lost all 4"',
@@ -228,7 +240,7 @@ def _gallery(rep: ModuleType, results_dir: Path) -> list[dict[str, Any]]:
             "facts": [f["text"] for f in austin["cited_facts"]],
             "status": austin["verification"]["status"],
             "reason": austin["verification"]["reason"],
-            "label": "Real error the verifier missed, confirmed by the author",
+            "label": "Real error the checker missed, confirmed by the author",
             "label_source": "no review CSV row; confirmed in docs/VERIFIER_BACKLOG.md item 5 "
             "(claims_dev_v2.jsonl, run 23a46b3b, claim C9)",
             "why": "Austin lost 2 and drew 2 of those 4. The checker only confirms that 4 "
@@ -255,7 +267,7 @@ def _gallery(rep: ModuleType, results_dir: Path) -> list[dict[str, Any]]:
             "label_source": "human_label in review_demo.csv, run e05a2959, claim C02. "
             "From a targeted check of demo claims likely to be wrong, not a random sample",
             "why": "Both teams are on winless runs (Toronto 6 matches, Charlotte 5), not "
-            'winless all season. The checker does not check what words like "winless" mean, '
+            'winless all season. The checker does not judge what words like "winless" mean, '
             "and the only number in the claim, 2026, is in the facts.",
         },
     ]

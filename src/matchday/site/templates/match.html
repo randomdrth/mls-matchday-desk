@@ -12,15 +12,16 @@
     <p class="kickoff"><span class="sr-only">Kickoff: </span>{{ m.kickoff_label }}</p>
   </header>
 
-  <section class="legend" aria-labelledby="legend-h">
-    <h2 id="legend-h" class="legend-title">How to read this page</h2>
+  <details class="legend" id="legend" open>
+    <summary><h2 class="legend-title">How to read this page</h2></summary>
     <div class="legend-grid">
       <dl class="legend-list">
-        <div><dt>{{ chip("verified", "Verified") }}</dt><dd>Every number and name matches the facts the claim cites. The checker does not check what words like 'winless', 'bottom' or 'perfect' mean.</dd></div>
+        <div><dt>{{ chip("verified", "Verified") }}</dt><dd>Every number and name matches the facts the claim cites. The checker does not judge what words like 'winless', 'bottom' or 'perfect' mean.</dd></div>
         <div><dt>{{ chip("flagged", "Flagged") }}</dt><dd>The checker found something the cited facts do not support. Flags can be wrong.</dd></div>
         <div><dt>{{ chip("unsupported", "Unsupported") }}</dt><dd>The claim cites no facts at all.</dd></div>
         <div><dt>{{ chip("dropped", "Dropped by loop") }}</dt><dd>The loop deleted the claim after a flag. It is not in the final note.</dd></div>
         <div><dt><span class="tag">Revised by loop</span></dt><dd>The loop rewrote the claim after a flag. Open it to see the changes.</dd></div>
+        <div><dt>{{ chip("missed", "Missed by checker") }}</dt><dd>Passed the checker, but a person found an error.</dd></div>
         <div><dt><span class="tag">Human review</span></dt><dd>A person checked this claim after the run. Only a few demo claims were reviewed, chosen because they looked likely to be wrong.</dd></div>
       </dl>
       <div class="legend-conditions">
@@ -28,7 +29,7 @@
         {% if m.primary.is_demo %}<p>The demo run uses the 4B model with the loop on.</p>{% endif %}
       </div>
     </div>
-  </section>
+  </details>
 
   {% if m.look_for %}
   <aside class="look-for" aria-labelledby="look-h">
@@ -53,7 +54,7 @@
   {% else %}
   <aside class="look-for" aria-labelledby="look-h">
     <h2 id="look-h" class="look-title">What to look for</h2>
-    <p>Every claim on this page passed the checker, in every run. That does not prove they are right: the checker has known blind spots, such as a number credited to the wrong team.</p>
+    <p>Every claim on this page passed the checker, in every run. They can still be wrong: the checker does not catch a number credited to the wrong team.</p>
     <p><a href="{{ asset_prefix }}results.html#gallery-h">See the blind spots</a></p>
   </aside>
   {% endif %}
@@ -79,7 +80,7 @@
 
   <section aria-labelledby="primary-h">
     <h2 id="primary-h" class="section-title">{% if m.primary.is_demo %}Demo run{% else %}Main run{% endif %}</h2>
-    <p class="section-note">{% if m.primary.is_demo %}A fresh run of the current code, with no human review during the run.{% else %}From the E4 experiment, with no human review. No demo run exists for this match yet.{% endif %}</p>
+    {% if not m.primary.is_demo %}<p class="section-note">From the E4 experiment, with no human review. No demo run exists for this match yet.</p>{% endif %}
     {{ run_block(m.primary) }}
   </section>
 

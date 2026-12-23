@@ -17,25 +17,25 @@
 {% block main %}
 <div class="wrap">
   <h1 class="page-title">Results</h1>
-  <p class="lede">Every number on this page comes from the committed eval files, computed by the same code that writes <a href="{{ repo_url }}/blob/main/evals/results/REPORT.md">REPORT.md</a>. Labels were drafted by an LLM; v2 and E4 labels were confirmed by the author, v1 labels were not, except four rows.</p>
+  <p class="lede">Every number on this page comes from the committed eval files, computed by the same code that writes <a href="{{ repo_url }}/blob/main/evals/results/REPORT.md">REPORT.md</a>. Human labels were drafted by an LLM. The author confirmed the v2 and E4 labels and four v1 rows; the other v1 labels are unconfirmed.</p>
 
   <section class="glossary" aria-labelledby="glossary-h">
     <h2 id="glossary-h" class="section-title">Terms used here</h2>
     <dl>
-      <div><dt>Checker</dt><dd>Plain code, not AI, that compares each claim with the facts it cites. Also called the verifier.</dd></div>
+      <div><dt>Checker</dt><dd>Code that compares each claim with the facts it cites.</dd></div>
       <div><dt>Loop</dt><dd>An optional step that sends flagged claims back to the model to fix or delete, up to 2 rounds.</dd></div>
       <div><dt>Condition</dt><dd>One setup in the experiment: the 4B or 9B model, with the loop off or on.</dd></div>
       <div><dt>False flag</dt><dd>The checker flagged a claim that is fine.</dd></div>
       <div><dt>Real error</dt><dd>The claim contradicts the facts it cites.</dd></div>
-      <div><dt>Mutation</dt><dd>A known error planted in a correct claim, to test whether the checker catches it.</dd></div>
+      <div><dt>Planted error</dt><dd>A known error put into a correct claim, to test whether the checker catches it. Also called a mutation.</dd></div>
       <div><dt>Held-out</dt><dd>Matches kept aside while the checker was built, so the test on them is fair.</dd></div>
     </dl>
   </section>
 
-  {% call figure("verifier", "Verifier v1 vs v2", "A checker that flags too many correct claims wastes the reviewer's time and teaches them to ignore flags.", charts.verifier,
+  {% call figure("verifier", "Checker v1 vs v2", "A checker that flags too many correct claims wastes the reviewer's time and teaches them to ignore flags.", charts.verifier,
     "False flags on the dev set fell from " ~ rv.v1_dev.false ~ " to " ~ rv.v2_dev.false ~ " between v1 and v2. On the held-out set, v2 raised " ~ rv.v2_heldout.flags ~ " flags, " ~ rv.v2_heldout.false ~ " of them false.") %}
   <table>
-    <thead><tr><th scope="col">Verifier and set</th><th scope="col">Total claims</th><th scope="col">Flags</th><th scope="col">False flags</th><th scope="col">Real errors</th><th scope="col">Unsupported additions</th></tr></thead>
+    <thead><tr><th scope="col">Checker and set</th><th scope="col">Total claims</th><th scope="col">Flags</th><th scope="col">False flags</th><th scope="col">Real errors</th><th scope="col">Unsupported additions</th></tr></thead>
     <tbody>
     {% for name, s in [("v1, dev set", rv.v1_dev), ("v2, dev set", rv.v2_dev), ("v2, held-out set", rv.v2_heldout)] %}
     <tr><th scope="row">{{ name }}</th><td class="num">{{ s.claims }}</td><td class="num">{{ s.flags }}</td><td class="num">{{ s.false }}</td><td class="num">{{ s.real }}</td><td class="num">{{ s.minor }}</td></tr>
@@ -45,18 +45,18 @@
   <p class="table-note">v1 and v2 were scored on separate drafts of the same 20 fixtures. v2 was built after reviewing v1 flags on the dev set, so the held-out set is the fairer test.</p>
   {% endcall %}
 
-  {% call figure("mutation", "Injected errors caught, by operator", "Planting known errors in correct claims shows which kinds of mistake the checker can catch and which it cannot see at all.", charts.mutation,
-    "Wrong numbers, names and citations were all caught. Swapped teams (" ~ team_swap.caught ~ " of " ~ team_swap.n ~ ") and swapped numbers (" ~ number_swap.caught ~ " of " ~ number_swap.n ~ ") never were: the verifier checks that each name and number is allowed, not that they belong together.") %}
+  {% call figure("mutation", "Planted errors caught, by type", "Planting known errors in correct claims shows which kinds of mistake the checker can catch and which it cannot see at all.", charts.mutation,
+    "Wrong numbers, wrong names and citation errors were all caught. Swapped teams (" ~ team_swap.caught ~ " of " ~ team_swap.n ~ ") and swapped numbers (" ~ number_swap.caught ~ " of " ~ number_swap.n ~ ") never were. The checker confirms each name and number appears in the cited facts; it does not check that they are attached to the right team or stat.") %}
   <table>
-    <thead><tr><th scope="col">Operator</th><th scope="col">Injected</th><th scope="col">Caught</th><th scope="col">Recall</th></tr></thead>
+    <thead><tr><th scope="col">Error type</th><th scope="col">Code</th><th scope="col">Planted</th><th scope="col">Caught</th><th scope="col">Recall</th></tr></thead>
     <tbody>
-    {% for m in r.mutation %}<tr><th scope="row">{{ m.op }}</th><td class="num">{{ m.n }}</td><td class="num">{{ m.caught }}</td><td class="num">{{ m.recall_label }}</td></tr>{% endfor %}
+    {% for m in r.mutation %}<tr><th scope="row">{{ m.label }}</th><td><code class="op-code">{{ m.op }}</code></td><td class="num">{{ m.n }}</td><td class="num">{{ m.caught }}</td><td class="num">{{ m.recall_label }}</td></tr>{% endfor %}
     </tbody>
   </table>
   {% endcall %}
 
   {% call figure("e4", "Checker error rate, 4B vs 9B, loop off and on", "If a smaller model plus the loop can match a larger model, the notes can run on cheaper hardware.", charts.e4,
-    "With the loop, the 4B model's checker error rate was " ~ small_on.repeats[0].err_label ~ " in both repeats, the same as the 9B model without it. The pre-registered result is " ~ r.e4.verdict.overall ~ ": " ~ r.e4.verdict.fixes ~ " distinct loop fixes, fewer than the 10 needed to judge.") %}
+    "With the loop, the 4B model's checker error rate was " ~ small_on.repeats[0].err_label ~ " in both repeats, the same as the 9B model without it. We set the success test before running it. Too few real fixes happened to call it either way: " ~ r.e4.verdict.fixes ~ " distinct loop fixes, and the test needs 10.") %}
   <table>
     <thead><tr><th scope="col">Condition</th><th scope="col">Seed 42</th><th scope="col">Seed 43</th><th scope="col">Mean</th><th scope="col">Verified claims/note</th></tr></thead>
     <tbody>
@@ -89,8 +89,8 @@
 
   <section aria-labelledby="gallery-h">
     <h2 id="gallery-h" class="section-title">Blind-spot gallery</h2>
-    <p class="why">A checker is only as trustworthy as its known gaps. These show what a human reviewer still has to catch.</p>
-    <p>Real claims where the verifier's checks fall short. Candidate fixes are in the <a href="{{ repo_url }}/blob/main/docs/VERIFIER_BACKLOG.md">verifier backlog</a>.</p>
+    <p class="why">Real claims the checker passed or nearly passed. A reviewer still has to catch these.</p>
+    <p>Candidate fixes are in the <a href="{{ repo_url }}/blob/main/docs/VERIFIER_BACKLOG.md">checker backlog</a>.</p>
     <ul class="gallery">
     {% for g in r.gallery %}
       <li class="pair-card">
